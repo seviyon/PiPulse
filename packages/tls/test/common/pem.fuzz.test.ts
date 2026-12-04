@@ -121,10 +121,16 @@ describe('PEM parsing of generated and damaged input', () => {
   });
 
   it('refuses more than 64 KiB', () => {
-    // A certificate with trailing blanks would parse if it weren't for its size; the other
-    // inputs include text that is over the limit in bytes but not in characters.
+    // The padded certificates would parse if it weren't for their size, and the one padded
+    // with ideographic spaces (3 bytes each) is over the limit in bytes only, not in
+    // characters. Repeated units are mostly broken anyway, so the assertion names the size.
+    const padded = (blank: string) =>
+      fc
+        .nat(1000)
+        .map((n) => certificate + blank.repeat(MAX_PEM_BYTES / Buffer.byteLength(blank) + n + 1));
     const oversized = fc.oneof(
-      fc.nat(1000).map((n) => certificate + ' '.repeat(MAX_PEM_BYTES + n)),
+      padded(' '),
+      padded('\u3000'),
       fc
         .oneof(fc.string({ unit: 'binary', minLength: 1 }), damaged)
         .filter((unit) => unit !== '')
@@ -133,7 +139,10 @@ describe('PEM parsing of generated and damaged input', () => {
     fc.assert(
       fc.property(oversized, (text) => {
         expect(Buffer.byteLength(text, 'utf8')).toBeGreaterThan(65536);
-        for (const parse of parsers) expect(() => parse(text)).toThrow(PemError);
+        for (const parse of parsers) {
+          expect(() => parse(text)).toThrow(PemError);
+          expect(() => parse(text)).toThrow(/larger than 64 KiB/);
+        }
       }),
       fuzz(50)
     );
