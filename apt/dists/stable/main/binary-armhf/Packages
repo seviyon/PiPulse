@@ -1,0 +1,60 @@
+Package: pipulse
+Architecture: armhf
+Version: 0.10.13
+Priority: optional
+Section: admin
+Maintainer: Andres <seviyon@users.noreply.github.com>
+Installed-Size: 143408
+Depends: adduser, libc6, libgcc-s1, libstdc++6, openssl
+Filename: pool/main/pipulse_0.10.13_armhf.deb
+Size: 27980052
+MD5sum: d49865733cdd28227c050cd9aee0b178
+SHA1: 43620978699ede883274c8833bf1e0b63fdae109
+SHA256: 9ec39ddf71696d7c6ebe1dc7c0d4c46744757454cc2aaf411259a0323b9ba8d3
+SHA512: 70c1bd49f21cab9dbf56f238ac7cc45d04451770823f9a2b11e27d037d8ee122a308a685ddef384e7874e5d487c9828f674121513c03b339d0186cade3087367
+Homepage: https://github.com/seviyon/PiPulse
+Description: Raspberry Pi system monitor with a live web dashboard
+ PiPulse collects CPU, temperature, memory, disk and network readings into
+ SQLite, checks them against alert rules, sends webhook notifications and
+ serves a live dashboard and history charts. Includes its own Node.js.
+
+Package: pipulse
+Architecture: armhf
+Version: 0.10.14
+Priority: optional
+Section: admin
+Maintainer: Andres <seviyon@users.noreply.github.com>
+Installed-Size: 143412
+Depends: adduser, libc6, libgcc-s1, libstdc++6, openssl
+Filename: pool/main/pipulse_0.10.14_armhf.deb
+Size: 27985204
+MD5sum: e30b3ee349120d70016124fcb87843b4
+SHA1: f907456317d2f99cc85a503523e125e5ae546095
+SHA256: 65c0488af63b475c161d266c2f7221d70a3895f835f63d679ee5e23ef2cbd457
+SHA512: 8a0bf8ba33ceb4d54bf8efff01aa3118cf4fbeef6b791826ee38ec390ab9fd5bb309a7eb88952fc6d408ed48ad83f9778f3b2e71a84a77d02418a5369354e820
+Homepage: https://github.com/seviyon/PiPulse
+Description: Raspberry Pi system monitor with a live web dashboard
+ PiPulse collects CPU, temperature, memory, disk and network readings into
+ SQLite, checks them against alert rules, sends webhook notifications and
+ serves a live dashboard and history charts. Includes its own Node.js.
+
+Package: pipulse
+Architecture: armhf
+Version: 0.10.15
+Priority: optional
+Section: admin
+Maintainer: Andres <seviyon@users.noreply.github.com>
+Installed-Size: 143412
+Depends: adduser, libc6, libgcc-s1, libstdc++6, openssl
+Filename: pool/main/pipulse_0.10.15_armhf.deb
+Size: 27975264
+MD5sum: c8490e36a3969eb1b05205bf12df3ef0
+SHA1: c3c7fd0e1b08b6f03268c9def6706bb0b7c990b0
+SHA256: 13ce86b6379d072e17fab93a093de1861bd794a81f204b2d0f1b37b06a1cd594
+SHA512: 4eb2ac7497a1480727102592bf294cb293e0e12dc4b4967d50f0ac8cd77e315de29566a3514a9997c6fc7b7938b5a4bcabe5adf6a1da81a6f5f7c35accef1ab6
+Homepage: https://github.com/seviyon/PiPulse
+Description: Raspberry Pi system monitor with a live web dashboard
+ PiPulse collects CPU, temperature, memory, disk and network readings into
+ SQLite, checks them against alert rules, sends webhook notifications and
+ serves a live dashboard and history charts. Includes its own Node.js.
+
