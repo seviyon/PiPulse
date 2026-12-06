@@ -9,7 +9,7 @@ import {
   writeFileSync
 } from 'node:fs';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { main } from '../../src/cli.js';
 import { IPV6_RENEW_AFTER_MS, renewDue } from '../../src/cli/cmd-renew.js';
 import { CLOCK_FLOOR_MS } from '../../src/settings/clock.js';
@@ -17,10 +17,28 @@ import { decideInitialMode } from '../../src/cli/cmd-init.js';
 import { paths, readMeta, readRenewStatus, readState, writeState } from '../../src/ca/layout.js';
 import { NOW, testContext, type TestContext } from '../cli-context.js';
 import { tempDir } from '../helpers.js';
+import { takeSnapshot, type Snapshot } from '../snapshot.js';
 
 const DAY = 86_400_000;
 let dir: string;
 let ctx: TestContext;
+
+/** Initialised CAs, made once; a test that only needs one as its starting state copies it into its folder. */
+let initialised: Snapshot;
+let withSubnet: Snapshot;
+beforeAll(async () => {
+  initialised = await takeSnapshot(async (snap) => {
+    expect(await main(['init'], testContext(snap))).toBe(0);
+  });
+  withSubnet = await takeSnapshot(async (snap) => {
+    expect(await main(['init', '--subnet', '192.168.1.0/24', '--yes'], testContext(snap))).toBe(0);
+  });
+});
+afterAll(() => {
+  initialised.dispose();
+  withSubnet.dispose();
+});
+
 beforeEach(() => {
   dir = tempDir();
   ctx = testContext(dir);
@@ -59,7 +77,7 @@ describe('init', () => {
   });
 
   it('never regenerates a partial CA', async () => {
-    await main(['init'], ctx);
+    initialised.restore(dir);
     unlinkSync(paths(ctx.layout).caKey);
     const again = testContext(dir);
     expect(await main(['init'], again)).toBe(1);
@@ -132,7 +150,7 @@ describe('init', () => {
   });
 
   it('replaces an expired leaf instead of saying there is nothing to do', async () => {
-    await main(['init'], ctx);
+    initialised.restore(dir);
     const before = leafCert();
     const later = testContext(dir);
     later.setNow(before.validToDate.getTime() + DAY);
@@ -149,7 +167,7 @@ describe('init', () => {
   });
 
   it('replaces a leaf that does not verify', async () => {
-    await main(['init'], ctx);
+    initialised.restore(dir);
     const before = leafCert().fingerprint256;
     writeFileSync(paths(ctx.layout).bundle, 'garbage', { mode: 0o640 });
     const again = testContext(dir);
@@ -168,13 +186,13 @@ describe('renew', () => {
   });
 
   it('is not due on a fresh leaf, and records that', async () => {
-    await main(['init'], ctx);
+    initialised.restore(dir);
     expect(await main(['renew'], ctx)).toBe(0);
     expect(status()?.result).toBe('not-due');
   });
 
   it('waits for the clock and records waiting-clock, even with --force', async () => {
-    await main(['init'], ctx);
+    initialised.restore(dir);
     const before = leafCert().fingerprint256;
     const unsynced = testContext(dir, { clock: () => ({ state: 'unsynced', synced: false }) });
     expect(await main(['renew', '--force'], unsynced)).toBe(0);
@@ -183,7 +201,7 @@ describe('renew', () => {
   });
 
   it('renews 30 days before expiry', async () => {
-    await main(['init'], ctx);
+    initialised.restore(dir);
     const notAfter = leafCert().validToDate.getTime();
     const later = testContext(dir);
     later.setNow(notAfter - 30 * DAY);
@@ -193,7 +211,7 @@ describe('renew', () => {
   });
 
   it('renews early for a new default-route address the CA covers, never for one it does not', async () => {
-    await main(['init', '--subnet', '192.168.1.0/24', '--yes'], ctx);
+    withSubnet.restore(dir);
     const moved = testContext(dir, { addresses: () => ['192.168.1.36'] });
     expect(await main(['renew'], moved)).toBe(0);
     expect(status()?.reason).toContain('192.168.1.36');
@@ -204,7 +222,7 @@ describe('renew', () => {
   });
 
   it('a failed renewal is recorded and keeps the old leaf', async () => {
-    await main(['init'], ctx);
+    initialised.restore(dir);
     const before = leafCert().fingerprint256;
     const broken = testContext(dir, { openssl: join(dir, 'no-such-openssl') });
     expect(await main(['renew', '--force'], broken)).toBe(1);
@@ -213,7 +231,7 @@ describe('renew', () => {
   });
 
   it('does not reissue every hour once the CA itself is about to expire', async () => {
-    await main(['init'], ctx);
+    initialised.restore(dir);
     const caEnd = new X509Certificate(
       readFileSync(paths(ctx.layout).publicCa)
     ).validToDate.getTime();
@@ -231,7 +249,7 @@ describe('renew', () => {
   });
 
   it('without a CA but with a served certificate or a chosen mode, records a failure', async () => {
-    await main(['init'], ctx);
+    initialised.restore(dir);
     expect(await main(['renew'], ctx)).toBe(0);
     expect(status()?.result).toBe('not-due');
     rmSync(paths(ctx.layout).caDir, { recursive: true });
@@ -257,7 +275,7 @@ describe('renew', () => {
   });
 
   it('records a corrupt journal as a failure instead of leaving the last good result', async () => {
-    await main(['init'], ctx);
+    initialised.restore(dir);
     expect(await main(['renew'], ctx)).toBe(0);
     expect(status()?.result).toBe('not-due');
     writeFileSync(paths(ctx.layout).txn, '{ not json', { mode: 0o600 });
@@ -282,7 +300,7 @@ describe('a missing or wrong openssl', () => {
     expect(existsSync(paths(run.layout).caDir)).toBe(false);
   });
   it('renew records the failure by name and keeps the certificate', async () => {
-    expect(await main(['init'], ctx)).toBe(0);
+    initialised.restore(dir);
     const before = readFileSync(paths(ctx.layout).bundle, 'utf8');
     const broken = testContext(dir, { openssl: '/nonexistent/openssl' });
     expect(await main(['renew', '--force'], broken)).toBe(1);
@@ -494,7 +512,7 @@ describe('a CA whose files belong to another owner is never used', () => {
   };
 
   it('renew fails loudly and records why, instead of signing with a key someone else could have changed', async () => {
-    expect(await main(['init'], ctx)).toBe(0);
+    initialised.restore(dir);
     const foreign = foreignContext();
     expect(await main(['renew', '--force'], foreign)).toBe(1);
     expect(foreign.errors.join('\n')).toMatch(/group \d+, expected \d+/);
@@ -507,7 +525,7 @@ describe('a CA whose files belong to another owner is never used', () => {
   });
 
   it('renew over a CA that is incomplete for another reason gives no ownership advice', async () => {
-    expect(await main(['init'], ctx)).toBe(0);
+    initialised.restore(dir);
     unlinkSync(paths(ctx.layout).caConstraints);
     const again = testContext(dir);
     expect(await main(['renew', '--force'], again)).toBe(1);

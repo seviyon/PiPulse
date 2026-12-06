@@ -10,7 +10,7 @@ import {
 } from 'node:fs';
 import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { askYesNo, defaultContext, lockFor, main } from '../../src/cli.js';
 import { initChoosesMode } from '../../src/cli/cmd-init.js';
 import { asCaller } from '../../src/cli/cmd-export.js';
@@ -19,11 +19,37 @@ import { collectStatus, formatStatus } from '../../src/cli/cmd-status.js';
 import { paths, readMeta, readState, writeState } from '../../src/ca/layout.js';
 import { testContext, type TestContext } from '../cli-context.js';
 import { fixture, tempDir } from '../helpers.js';
+import { takeSnapshot, type Snapshot } from '../snapshot.js';
 
 // Findings F1-F11 of the 2026-10-13 review of the CLI layer.
 const DAY = 86_400_000;
 let dir: string;
 let ctx: TestContext;
+
+/** Initialised CAs, made once (for host `io` and for host `pi.lan`); a test copies one into its own folder. */
+let ioCa: Snapshot;
+let piLanCa: Snapshot;
+let twoBackups: Snapshot;
+const initialised = (hostname: string) =>
+  takeSnapshot(async (snap) => {
+    expect(await main(['init'], testContext(snap, { hostname: () => hostname }))).toBe(0);
+  });
+beforeAll(async () => {
+  ioCa = await initialised('io');
+  piLanCa = await initialised('pi.lan');
+  // Two rotations on top of an initialised CA: two backups, so the next one has to prune.
+  twoBackups = await takeSnapshot(async (snap) => {
+    ioCa.restore(snap);
+    expect(await main(['new-ca', '--yes'], testContext(snap))).toBe(0);
+    expect(await main(['new-ca', '--yes'], testContext(snap))).toBe(0);
+  });
+});
+afterAll(() => {
+  ioCa.dispose();
+  piLanCa.dispose();
+  twoBackups.dispose();
+});
+
 beforeEach(() => {
   dir = tempDir();
   ctx = testContext(dir);
@@ -76,7 +102,7 @@ describe('F2: a clock that ran ahead and came back', () => {
     });
 
   it('replaces a leaf dated in the future instead of waiting for a clock that is fine', async () => {
-    await main(['init'], ctx);
+    ioCa.restore(dir);
     const ahead = realClock(testContext(dir));
     ahead.setNow(ctx.now() + 100 * DAY);
     expect(await main(['renew', '--force'], ahead)).toBe(0); // issued while the clock was wrong
@@ -92,7 +118,7 @@ describe('F2: a clock that ran ahead and came back', () => {
   });
 
   it('init replaces it too, and does not call the clock unsynced', async () => {
-    await main(['init'], ctx);
+    ioCa.restore(dir);
     const ahead = realClock(testContext(dir));
     ahead.setNow(ctx.now() + 100 * DAY);
     await main(['renew', '--force'], ahead);
@@ -102,7 +128,7 @@ describe('F2: a clock that ran ahead and came back', () => {
   });
 
   it('status says the certificate is not valid yet, not that the clock is unsynced', async () => {
-    await main(['init'], ctx);
+    ioCa.restore(dir);
     const ahead = realClock(testContext(dir));
     ahead.setNow(ctx.now() + 100 * DAY);
     await main(['renew', '--force'], ahead);
@@ -118,7 +144,7 @@ describe('F3: names given to new-ca', () => {
   const sans = () => new X509Certificate(readFileSync(paths(ctx.layout).leafCrt)).subjectAltName!;
 
   it('reach the certificate, and a rotation keeps them unless told `--name none`', async () => {
-    await main(['init'], ctx);
+    ioCa.restore(dir);
     expect(await main(['new-ca', '--name', 'pi.lan', '--yes'], testContext(dir))).toBe(0);
     expect(readMeta(ctx.layout)!.constraints.dns).toContain('pi.lan');
     expect(sans()).toContain('DNS:pi.lan');
@@ -141,7 +167,7 @@ describe('F3: names given to new-ca', () => {
   }
 
   it('refuses `--name none` together with another name', async () => {
-    await main(['init'], ctx);
+    ioCa.restore(dir);
     expect(await main(['new-ca', '--name', 'none', '--name', 'a.lan', '--yes'], ctx)).toBe(2);
   });
 });
@@ -184,7 +210,7 @@ describe('F7: status wording', () => {
   });
 
   it('says HTTPS is ready when a CA is there', async () => {
-    await main(['init'], ctx);
+    ioCa.restore(dir);
     writeState(ctx.layout, 'legacy-http');
     expect(formatStatus(collectStatus(ctx), ctx).join('\n')).toContain('HTTPS is ready');
   });
@@ -192,7 +218,7 @@ describe('F7: status wording', () => {
 
 describe('F8: a damaged state.json', () => {
   it('names the file, and enable/disable replace it', async () => {
-    await main(['init'], ctx);
+    ioCa.restore(dir);
     writeFileSync(paths(ctx.layout).state, '{', { mode: 0o640 });
     const run = testContext(dir);
     expect(await main(['disable', '--yes'], run)).toBe(0);
@@ -218,9 +244,7 @@ describe('F9: enable over an operator certificate that only fails verification',
 
 describe('F10: a failure after the new CA is in place', () => {
   it('warns, still prints the new CA, and does not look like a failed rotation', async () => {
-    await main(['init'], ctx);
-    await main(['new-ca', '--yes'], testContext(dir));
-    await main(['new-ca', '--yes'], testContext(dir));
+    twoBackups.restore(dir);
     const target = readMeta(ctx.layout)!.backups[0]!.name;
     const failing = testContext(dir, {
       hook: (point, path) => {
@@ -235,7 +259,7 @@ describe('F10: a failure after the new CA is in place', () => {
 
 describe('F11: waits are measured on the monotonic clock', () => {
   it('enable does not give up early when the wall clock steps forward during the health wait', async () => {
-    await main(['init'], ctx);
+    ioCa.restore(dir);
     writeState(ctx.layout, 'legacy-http');
     let calls = 0;
     let mono = 0;
@@ -406,7 +430,7 @@ describe('remaining branches of the review fixes', () => {
   });
 
   it('export-ca --out says when the file exists, or the folder is missing', async () => {
-    await main(['init'], ctx);
+    ioCa.restore(dir);
     const taken = join(dir, 'taken.crt');
     writeFileSync(taken, 'x');
     const exists = testContext(dir);
@@ -418,7 +442,7 @@ describe('remaining branches of the review fixes', () => {
   });
 
   it('status reports a journal it may not read as "can’t check", not as pending', async () => {
-    await main(['init'], ctx);
+    ioCa.restore(dir);
     const txn = paths(ctx.layout).txn;
     writeFileSync(txn, '{}', { mode: 0o000 });
     chmodSync(txn, 0o000);
@@ -446,7 +470,7 @@ describe('new-ca after the host was renamed', () => {
     testContext(dir, { hostname: () => hostname, ...overrides });
 
   it('drops the old host name and its .local, and says so', async () => {
-    await main(['init'], ctx);
+    ioCa.restore(dir);
     expect(metaDns()).toEqual(['io', 'io.local', 'localhost']);
     const after = renamed('ganymede');
     expect(await main(['new-ca', '--yes'], after)).toBe(0);
@@ -459,15 +483,14 @@ describe('new-ca after the host was renamed', () => {
   });
 
   it('does the same for a dotted host name', async () => {
-    const first = renamed('pi.lan');
-    await main(['init'], first);
+    piLanCa.restore(dir);
     expect(metaDns()).toEqual(['pi.lan', 'pi.lan.local', 'localhost']);
     expect(await main(['new-ca', '--yes'], renamed('pi2.lan'))).toBe(0);
     expect(metaDns()).toEqual(['pi2.lan', 'pi2.lan.local', 'localhost']);
   });
 
   it('keeps an alias the operator added with --name, and lets --name bring the old host back', async () => {
-    await main(['init'], ctx);
+    ioCa.restore(dir);
     expect(await main(['new-ca', '--name', 'nas.lan', '--yes'], testContext(dir))).toBe(0);
     expect(await main(['new-ca', '--yes'], renamed('ganymede'))).toBe(0);
     expect(metaDns()).toEqual(['ganymede', 'ganymede.local', 'localhost', 'nas.lan']);
@@ -482,7 +505,7 @@ describe('new-ca after the host was renamed', () => {
   });
 
   it('says why a host name the CA cannot hold is refused, and changes nothing', async () => {
-    await main(['init'], ctx);
+    ioCa.restore(dir);
     const before = readFileSync(paths(ctx.layout).publicCa, 'utf8');
     const bad = renamed('bad_host'); // an underscore is not allowed in a DNS name
     expect(await main(['new-ca', '--yes'], bad)).toBe(1);
@@ -491,21 +514,21 @@ describe('new-ca after the host was renamed', () => {
   });
 
   it('says nothing about a host that kept its name', async () => {
-    await main(['init'], ctx);
+    ioCa.restore(dir);
     const same = testContext(dir);
     expect(await main(['new-ca', '--yes'], same)).toBe(0);
     expect(same.lines.join('\n')).not.toContain('dropping the old host name');
   });
 
   it('says it keeps a name that was asked for again, and says nothing when there are none to keep', async () => {
-    await main(['init'], ctx);
+    ioCa.restore(dir);
     expect(await main(['new-ca', '--name', 'nas.lan', '--yes'], testContext(dir))).toBe(0);
     const again = testContext(dir);
     expect(await main(['new-ca', '--name', 'nas.lan', '--yes'], again)).toBe(0);
     expect(again.lines.join('\n')).toContain('Keeping the current names (nas.lan)');
 
     const other = tempDir();
-    await main(['init'], testContext(other));
+    ioCa.restore(other);
     const none = testContext(other);
     expect(await main(['new-ca', '--yes'], none)).toBe(0);
     expect(none.lines.join('\n')).not.toContain('Keeping the current names');
@@ -513,7 +536,7 @@ describe('new-ca after the host was renamed', () => {
   });
 
   it('compares the host with the name the CA stores, not with the raw system name', async () => {
-    await main(['init'], ctx);
+    ioCa.restore(dir);
     const trailingDot = renamed('IO.'); // what os.hostname() may give: upper case, a trailing dot
     expect(await main(['new-ca', '--yes'], trailingDot)).toBe(0);
     expect(trailingDot.lines.join('\n')).not.toContain('dropping the old host name');
@@ -521,7 +544,7 @@ describe('new-ca after the host was renamed', () => {
   });
 
   it('does not say it drops the old host name when --name asks for it', async () => {
-    await main(['init'], renamed('pi.lan'));
+    piLanCa.restore(dir);
     const asked = renamed('pi2.lan');
     expect(await main(['new-ca', '--name', 'pi.lan', '--yes'], asked)).toBe(0);
     expect(asked.lines.join('\n')).not.toContain('dropping the old host name');
@@ -534,7 +557,7 @@ describe('new-ca after a rename, with the old host asked for in another spelling
   it.each([' PI.LAN ', 'pi.lan.'])(
     'does not say it drops the old host for --name %j',
     async (spelling) => {
-      await main(['init'], testContext(dir, { hostname: () => 'pi.lan' }));
+      piLanCa.restore(dir);
       const asked = testContext(dir, { hostname: () => 'pi2.lan' });
       expect(await main(['new-ca', '--name', spelling, '--yes'], asked)).toBe(0);
       expect(asked.lines.join('\n')).not.toContain('dropping the old host name');
@@ -542,14 +565,14 @@ describe('new-ca after a rename, with the old host asked for in another spelling
   );
 
   it('refuses a --name that is not a valid name, after saying nothing about the old host', async () => {
-    await main(['init'], testContext(dir, { hostname: () => 'pi.lan' }));
+    piLanCa.restore(dir);
     const bad = testContext(dir, { hostname: () => 'pi2.lan' });
     expect(await main(['new-ca', '--name', 'not a name!', '--yes'], bad)).toBe(1);
     expect(bad.errors.join('\n')).toContain('is not a valid host name');
   });
 
   it('reports something thrown that is not an Error as text', async () => {
-    await main(['init'], ctx);
+    ioCa.restore(dir);
     let calls = 0;
     const odd = testContext(dir, {
       hostname: () => {
@@ -564,7 +587,7 @@ describe('new-ca after a rename, with the old host asked for in another spelling
 
 describe('a name that is refused as a public suffix', () => {
   it('says where it came from and how to get past it', async () => {
-    await main(['init'], ctx);
+    ioCa.restore(dir);
     const refused = testContext(dir, {
       env: { PIPULSE_TLS_DIR: dir, PIPULSE_TLS_NAMES: 'github.io' }
     });
@@ -576,7 +599,7 @@ describe('a name that is refused as a public suffix', () => {
   });
 
   it('says nothing about where it came from for any other refusal', async () => {
-    await main(['init'], ctx);
+    ioCa.restore(dir);
     const other = testContext(dir, { env: { PIPULSE_TLS_DIR: dir, PIPULSE_TLS_NAMES: 'com' } });
     expect(await main(['new-ca', '--yes'], other)).toBe(1);
     expect(other.errors.join('\n')).not.toContain('--name none');
@@ -585,7 +608,7 @@ describe('a name that is refused as a public suffix', () => {
 
 describe('the scope new-ca prints before replacing a CA', () => {
   it('shows the current scope as its DNS and IP lines only, then the new scope', async () => {
-    await main(['init'], ctx);
+    ioCa.restore(dir);
     const rotation = testContext(dir);
     expect(await main(['new-ca', '--yes'], rotation)).toBe(0);
     const at = rotation.lines.indexOf('Current CA scope:');
