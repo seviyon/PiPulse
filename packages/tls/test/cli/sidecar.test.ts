@@ -1,21 +1,36 @@
 import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { main } from '../../src/cli.js';
 import { paths, readMeta, readState, writeRenewStatus } from '../../src/ca/layout.js';
 import { sidecar, sidecarHealth, sidecarInit, sidecarStart } from '../../src/cli/sidecar.js';
 import { withLock } from '../../src/ca/lock.js';
 import { testContext, type TestContext } from '../cli-context.js';
 import { tempDir } from '../helpers.js';
+import { takeSnapshot, type Snapshot } from '../snapshot.js';
 
 let dir: string;
 let ready: string;
-const docker = (overrides = {}): TestContext => {
-  const ctx = testContext(join(dir, 'tls'), { inContainer: true, ...overrides });
-  ctx.layout = { ...ctx.layout, caRoot: join(dir, 'tls-ca') };
-  ctx.env['PIPULSE_DB_PATH'] = join(dir, 'data', 'pipulse.sqlite');
+const dockerIn = (root: string, overrides = {}): TestContext => {
+  const ctx = testContext(join(root, 'tls'), { inContainer: true, ...overrides });
+  ctx.layout = { ...ctx.layout, caRoot: join(root, 'tls-ca') };
+  ctx.env['PIPULSE_DB_PATH'] = join(root, 'data', 'pipulse.sqlite');
   return ctx;
 };
+const docker = (overrides = {}): TestContext => dockerIn(dir, overrides);
+const makeVolumes = (root: string) => {
+  for (const d of ['tls', 'tls-ca', 'data']) mkdirSync(join(root, d));
+};
+
+/** A first start already made, once: the volumes and ready file as `sidecarStart` leaves them. */
+let started: Snapshot;
+beforeAll(async () => {
+  started = await takeSnapshot(async (snap) => {
+    makeVolumes(snap);
+    expect(await sidecarStart(dockerIn(snap), join(snap, 'ready'))).toBe(0);
+  });
+});
+afterAll(() => started.dispose());
 /** Resolves once the context has printed a line matching `pattern` (output or error). */
 const printed = (ctx: TestContext, pattern: RegExp) =>
   new Promise<void>((resolve) => {
@@ -31,7 +46,7 @@ const printed = (ctx: TestContext, pattern: RegExp) =>
   });
 beforeEach(() => {
   dir = tempDir();
-  for (const d of ['tls', 'tls-ca', 'data']) mkdirSync(join(dir, d));
+  makeVolumes(dir);
   ready = join(dir, 'ready');
 });
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
@@ -96,8 +111,8 @@ describe('sidecarStart', () => {
   });
 
   it('an incomplete CA never keeps a servable install from starting', async () => {
+    started.restore(dir);
     const first = docker();
-    await sidecarStart(first, ready);
     rmSync(paths(first.layout).caConstraints);
     const ctx = docker();
     expect(await sidecarStart(ctx, ready)).toBe(0);
@@ -108,8 +123,8 @@ describe('sidecarStart', () => {
   });
 
   it('a failed start with nothing to serve stays unready', async () => {
+    started.restore(dir);
     const first = docker();
-    await sidecarStart(first, ready);
     rmSync(paths(first.layout).caConstraints);
     rmSync(paths(first.layout).bundle);
     expect(await sidecarStart(docker(), ready)).toBe(1);
@@ -137,7 +152,7 @@ describe('sidecarStart', () => {
 
   it('new-ca works across the two volumes', async () => {
     const ctx = docker();
-    await sidecarStart(ctx, ready);
+    started.restore(dir);
     const before = readMeta(ctx.layout)!.fingerprint;
     const run = docker();
     run.setNow(run.now() + 5000);
@@ -167,14 +182,14 @@ describe('sidecarHealth', () => {
 
   it('stays healthy once the leaf has expired (it is a certificate problem, not readiness)', async () => {
     const ctx = docker();
-    await sidecarStart(ctx, ready);
+    started.restore(dir);
     ctx.setNow(ctx.now() + 100 * 86_400_000);
     expect(sidecarHealth(ctx, ready)).toBe(0);
   });
 
   it('does not look at the CA key, and is unhealthy when the leaf or the public CA is gone', async () => {
     const ctx = docker();
-    await sidecarStart(ctx, ready);
+    started.restore(dir);
     rmSync(paths(ctx.layout).caDir, { recursive: true });
     expect(sidecarHealth(ctx, ready)).toBe(0);
     rmSync(paths(ctx.layout).publicCa);
@@ -192,7 +207,7 @@ describe('sidecarHealth', () => {
 
   it('is unhealthy when the leaf is gone', async () => {
     const ctx = docker();
-    await sidecarStart(ctx, ready);
+    started.restore(dir);
     rmSync(paths(ctx.layout).bundle);
     expect(sidecarHealth(ctx, ready)).toBe(1);
   });
@@ -270,7 +285,7 @@ describe('a start that cannot prepare the material', () => {
   };
 
   it('a held lock never keeps a servable install from starting, and says why', async () => {
-    await sidecarStart(docker(), ready);
+    started.restore(dir);
     const unlock = await holdLock(docker());
     try {
       const ctx = docker({ lockAlive: () => true });
@@ -287,8 +302,8 @@ describe('a start that cannot prepare the material', () => {
   });
 
   it('still starts when the CA facts cannot be shown while degraded', async () => {
+    started.restore(dir);
     const first = docker();
-    await sidecarStart(first, ready);
     rmSync(paths(first.layout).caConstraints); // init refuses an incomplete CA...
     writeFileSync(paths(first.layout).meta, 'not json'); // ...and the facts can't be read
     const ctx = docker();
@@ -298,7 +313,7 @@ describe('a start that cannot prepare the material', () => {
   });
 
   it('with an unreadable state.json and a held lock there is nothing it can vouch for', async () => {
-    await sidecarStart(docker(), ready);
+    started.restore(dir);
     writeFileSync(join(dir, 'tls', 'state.json'), 'not json');
     const unlock = await holdLock(docker());
     try {

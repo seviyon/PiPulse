@@ -1,10 +1,11 @@
 import { cpSync, existsSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { main } from '../../src/cli.js';
 import { listBackups, paths, readMeta, readRenewStatus } from '../../src/ca/layout.js';
 import { NOW, testContext, type TestContext } from '../cli-context.js';
 import { tempDir } from '../helpers.js';
+import { takeSnapshot, type Snapshot } from '../snapshot.js';
 
 let dir: string;
 let ctx: TestContext;
@@ -17,11 +18,20 @@ const later = () => {
 };
 const fingerprint = () => readMeta(ctx.layout)!.fingerprint;
 
-beforeEach(async () => {
+/** An initialised CA, made once; every test starts from a copy of it in its own folder. */
+let initialised: Snapshot;
+beforeAll(async () => {
+  initialised = await takeSnapshot(async (snap) => {
+    expect(await main(['init'], testContext(snap))).toBe(0);
+  });
+});
+afterAll(() => initialised.dispose());
+
+beforeEach(() => {
   dir = tempDir();
+  initialised.restore(dir);
   ctx = testContext(dir);
   tick = 0;
-  expect(await main(['init'], ctx)).toBe(0);
 });
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
 

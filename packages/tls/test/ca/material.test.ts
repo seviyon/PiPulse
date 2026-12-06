@@ -13,7 +13,7 @@ import {
   writeFileSync
 } from 'node:fs';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { buildConstraints } from '../../src/ca/constraints.js';
 import { NO_PURPOSE_LIMITS, issueCa } from '../../src/ca/issue.js';
 import { ensureDir } from '../../src/common/files.js';
@@ -33,21 +33,21 @@ import {
   type IssueContext
 } from '../../src/ca/material.js';
 import { fixture, tempDir } from '../helpers.js';
+import { takeSnapshot, type Snapshot } from '../snapshot.js';
 import { TEST_OPENSSL } from '../openssl.js';
 
 let dir: string;
 let ctx: IssueContext;
 const NOW = Date.now();
-beforeEach(() => {
-  dir = tempDir();
+const contextFor = (folder: string): IssueContext => {
   const layout: Layout = {
-    tlsDir: dir,
-    caRoot: dir,
+    tlsDir: folder,
+    caRoot: folder,
     uid: process.getuid!(),
     gid: process.getgid!(),
     privateGid: process.getgid!()
   };
-  ctx = {
+  return {
     env: {},
     layout,
     openssl: TEST_OPENSSL,
@@ -55,7 +55,42 @@ beforeEach(() => {
     hostname: () => 'io',
     addresses: () => ['192.168.1.35']
   };
-  prepareWork(layout);
+};
+
+/**
+ * Two staged CAs (`ca.next-test` and `ca.next-two`), each made once as a starting state; the tests that are
+ * about what stageNewCa makes call it themselves (`stagedCa`), the others copy a snapshot into their folder.
+ */
+type Staged = { ca: Awaited<ReturnType<typeof stageNewCa>>['ca'] };
+let startSnap: Snapshot;
+let twoSnap: Snapshot;
+let startCa: Staged['ca'];
+let twoCa: Staged['ca'];
+const stageIn = async (snap: string, name: string) => {
+  const here = contextFor(snap);
+  prepareWork(here.layout);
+  const dirs = { ca: join(snap, `ca.next-${name}`), pub: join(snap, `.next-${name}`) };
+  ensureDir(dirs.ca, { mode: 0o700 });
+  ensureDir(dirs.pub, { mode: 0o750 });
+  return (await stageNewCa(here, dirs, constraints, [])).ca;
+};
+beforeAll(async () => {
+  startSnap = await takeSnapshot(async (snap) => {
+    startCa = await stageIn(snap, 'test');
+  });
+  twoSnap = await takeSnapshot(async (snap) => {
+    twoCa = await stageIn(snap, 'two');
+  });
+});
+afterAll(() => {
+  startSnap.dispose();
+  twoSnap.dispose();
+});
+
+beforeEach(() => {
+  dir = tempDir();
+  ctx = contextFor(dir);
+  prepareWork(ctx.layout);
 });
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
@@ -71,6 +106,15 @@ async function stagedCa() {
   ensureDir(dirs.pub, { mode: 0o750 });
   const staged = await stageNewCa(ctx, dirs, constraints, []);
   return { dirs, ...staged };
+}
+
+/** The starting state most tests need: a staged CA and leaf (as `stagedCa` makes them), copied in. */
+function startingCa() {
+  startSnap.restore(dir, { clear: false });
+  return {
+    dirs: { ca: join(dir, 'ca.next-test'), pub: join(dir, '.next-test') },
+    ca: startCa
+  };
 }
 
 describe('stageNewCa', () => {
@@ -117,10 +161,7 @@ describe('stageNewCa', () => {
 describe('a CA made before purpose limits', () => {
   /** What an install upgraded from before this change has on disk: a CA without the limits. */
   async function oldCa() {
-    const dirs = { ca: join(dir, 'ca.next-old'), pub: join(dir, '.next-old') };
-    ensureDir(dirs.ca, { mode: 0o700 });
-    ensureDir(dirs.pub, { mode: 0o750 });
-    const current = await stageNewCa(ctx, dirs, constraints, []); // the layout and constraints.json
+    const { dirs, ca: current } = startingCa(); // the layout and constraints.json
     const issued = await issueCa({
       openssl: TEST_OPENSSL,
       workDir: paths(ctx.layout).work,
@@ -184,18 +225,14 @@ describe('a CA made before purpose limits', () => {
 
 describe('checkCa', () => {
   it('reports a partial CA instead of ever regenerating it', async () => {
-    const { dirs } = await stagedCa();
+    const { dirs } = startingCa();
     const caDir = join(dirs.ca, 'ca');
     unlinkSync(join(caDir, 'ca.key'));
     expect(checkCa(caDir)).toEqual({ kind: 'partial', problem: `${caDir} is missing ca.key` });
   });
   it('reports a key that does not match', async () => {
-    const one = await stagedCa();
-    const other = { ...ctx, layout: { ...ctx.layout } };
-    const dirs2 = { ca: join(dir, 'ca.next-two'), pub: join(dir, '.next-two') };
-    ensureDir(dirs2.ca, { mode: 0o700 });
-    ensureDir(dirs2.pub, { mode: 0o750 });
-    await stageNewCa(other, dirs2, constraints, []);
+    const one = startingCa();
+    const { dirs: dirs2 } = otherCa();
     writeFileSync(join(one.dirs.ca, 'ca', 'ca.key'), readFileSync(join(dirs2.ca, 'ca', 'ca.key')));
     chmodSync(join(one.dirs.ca, 'ca', 'ca.key'), 0o600);
     const check = checkCa(join(one.dirs.ca, 'ca'));
@@ -209,7 +246,7 @@ describe('checkCa', () => {
     const me = () => ({ uid: process.getuid!(), gid: process.getgid!() });
 
     it('is ok when every file belongs to it, and when no owner is asked for', async () => {
-      const { dirs } = await stagedCa();
+      const { dirs } = startingCa();
       const caDir = join(dirs.ca, 'ca');
       expect(checkCa(caDir, me()).kind).toBe('ok');
       expect(checkCa(caDir, priv(ctx.layout)).kind).toBe('ok');
@@ -217,7 +254,7 @@ describe('checkCa', () => {
     });
 
     it('refuses a CA whose files belong to another user, and names the file and both ids', async () => {
-      const { dirs } = await stagedCa();
+      const { dirs } = startingCa();
       const caDir = join(dirs.ca, 'ca');
       const check = checkCa(caDir, { uid: me().uid + 1, gid: me().gid });
       expect(check.kind).toBe('partial');
@@ -227,7 +264,7 @@ describe('checkCa', () => {
     });
 
     it('refuses a CA whose files belong to another group', async () => {
-      const { dirs } = await stagedCa();
+      const { dirs } = startingCa();
       const caDir = join(dirs.ca, 'ca');
       const check = checkCa(caDir, { uid: me().uid, gid: me().gid + 1 });
       expect(check.kind === 'partial' && check.problem).toBe(
@@ -248,7 +285,7 @@ describe('checkCa', () => {
         ['ca.key', 'ca/ca.key'],
         ['constraints.json', 'ca/constraints.json']
       ] as const) {
-        const { dirs } = await stagedCa();
+        const { dirs } = startingCa();
         const caDir = join(dirs.ca, 'ca');
         chownSync(join(caDir, file), process.getuid!(), other);
         const check = checkCa(caDir, me());
@@ -284,7 +321,7 @@ describe('checkCa', () => {
     it('restore-ca refuses a backup whose files belong to another group', async ({ skip }) => {
       const other = process.getgroups!().find((group) => group !== process.getgid!());
       if (other === undefined) skip();
-      const { dirs } = await stagedCa();
+      const { dirs } = startingCa();
       const backup = join(dirs.ca, 'ca');
       chownSync(join(backup, 'ca.key'), process.getuid!(), other!);
       const target = { ca: join(dir, 'ca.next-restored'), pub: join(dir, '.next-restored') };
@@ -296,7 +333,7 @@ describe('checkCa', () => {
     });
 
     it('restore-ca refuses a backup whose key is a symlink, not a file', async () => {
-      const { dirs } = await stagedCa();
+      const { dirs } = startingCa();
       const backup = join(dirs.ca, 'ca');
       const real = join(dir, 'elsewhere.key');
       writeFileSync(real, readFileSync(join(backup, 'ca.key')), { mode: 0o600 });
@@ -309,7 +346,7 @@ describe('checkCa', () => {
     });
 
     it('a staged CA is validated against the private owner too', async () => {
-      const { dirs } = await stagedCa();
+      const { dirs } = startingCa();
       const wrong = { uid: me().uid + 1, gid: me().gid };
       expect(validateStage(dirs, pub(ctx.layout), priv(ctx.layout)).fingerprint).toMatch(
         /^[0-9A-F:]+$/
@@ -325,11 +362,8 @@ describe('checkCa', () => {
 
 describe('checkLeaf', () => {
   it('refuses a leaf from another CA and a world-readable bundle', async () => {
-    const one = await stagedCa();
-    const dirs2 = { ca: join(dir, 'ca.next-two'), pub: join(dir, '.next-two') };
-    ensureDir(dirs2.ca, { mode: 0o700 });
-    ensureDir(dirs2.pub, { mode: 0o750 });
-    const two = await stageNewCa(ctx, dirs2, constraints, []);
+    const one = startingCa();
+    const { dirs: dirs2, ...two } = otherCa();
     expect(checkLeaf(join(dirs2.pub, 'leaf.pem'), one.ca).kind).toBe('refused');
     chmodSync(join(dirs2.pub, 'leaf.pem'), 0o644);
     const check = checkLeaf(join(dirs2.pub, 'leaf.pem'), two.ca);
@@ -403,7 +437,7 @@ describe('a CA that cannot be seen is not "none"', () => {
 
 describe('repairPublic and writeLeaf', () => {
   it('rewrites a missing public ca.crt and ca-meta.json from the CA, and nothing else', async () => {
-    const { ca } = await stagedCa();
+    const { ca } = startingCa();
     const fixed = repairPublic(ctx, ca);
     expect(fixed.sort()).toEqual(['ca-meta.json', 'ca.crt']);
     expect(readFileSync(paths(ctx.layout).publicCa, 'utf8')).toBe(ca.certPem);
@@ -415,7 +449,7 @@ describe('repairPublic and writeLeaf', () => {
   });
 
   it('rewrites leaf.crt from leaf.pem when a kill left them apart', async () => {
-    const { ca } = await stagedCa();
+    const { ca } = startingCa();
     repairPublic(ctx, ca);
     const first = await makeLeaf(ctx, ca);
     writeLeaf(dir, ctx.layout, first.issued);
@@ -433,11 +467,12 @@ describe('repairPublic and writeLeaf', () => {
 });
 
 /** A second staged CA, for swapping one of its files into the first. */
-async function otherCa(name: string) {
-  const dirs = { ca: join(dir, `ca.next-${name}`), pub: join(dir, `.next-${name}`) };
-  ensureDir(dirs.ca, { mode: 0o700 });
-  ensureDir(dirs.pub, { mode: 0o750 });
-  return { dirs, ...(await stageNewCa(ctx, dirs, constraints, [])) };
+function otherCa() {
+  twoSnap.restore(dir, { clear: false });
+  return {
+    dirs: { ca: join(dir, 'ca.next-two'), pub: join(dir, '.next-two') },
+    ca: twoCa
+  };
 }
 const copyOver = (from: string, to: string, mode: number) => {
   writeFileSync(to, readFileSync(from));
@@ -446,7 +481,7 @@ const copyOver = (from: string, to: string, mode: number) => {
 
 describe('checkCa, files that disagree', () => {
   it('refuses a ca.crt that is not a CA certificate', async () => {
-    const { dirs } = await stagedCa();
+    const { dirs } = startingCa();
     const caDir = join(dirs.ca, 'ca');
     copyOver(join(dirs.pub, 'leaf.crt'), join(caDir, 'ca.crt'), MODES.caFile);
     const check = checkCa(caDir);
@@ -457,8 +492,8 @@ describe('checkCa, files that disagree', () => {
   });
 
   it('refuses a constraints.json that belongs to another CA', async () => {
-    const one = await stagedCa();
-    const two = await otherCa('two');
+    const one = startingCa();
+    const two = otherCa();
     const caDir = join(one.dirs.ca, 'ca');
     copyOver(join(two.dirs.ca, 'ca', 'constraints.json'), join(caDir, 'constraints.json'), 0o600);
     expect(checkCa(caDir)).toEqual({
@@ -468,7 +503,7 @@ describe('checkCa, files that disagree', () => {
   });
 
   it('reports a constraints.json it cannot parse as partial, with the reason', async () => {
-    const { dirs } = await stagedCa();
+    const { dirs } = startingCa();
     const caDir = join(dirs.ca, 'ca');
     writeFileSync(join(caDir, 'constraints.json'), 'not json', { mode: 0o600 });
     const check = checkCa(caDir);
@@ -479,7 +514,7 @@ describe('checkCa, files that disagree', () => {
 
 describe('validateStage, what a stage must hold', () => {
   it('names an incomplete staged CA', async () => {
-    const { dirs } = await stagedCa();
+    const { dirs } = startingCa();
     unlinkSync(join(dirs.ca, 'ca', 'ca.key'));
     expect(() => validateStage(dirs, pub(ctx.layout))).toThrow(
       /the staged CA is not complete: .*is missing ca\.key/
@@ -487,7 +522,7 @@ describe('validateStage, what a stage must hold', () => {
   });
 
   it('says "missing" when there is no staged CA folder at all', async () => {
-    const { dirs } = await stagedCa();
+    const { dirs } = startingCa();
     rmSync(join(dirs.ca, 'ca'), { recursive: true });
     expect(() => validateStage(dirs, pub(ctx.layout))).toThrow(
       'the staged CA is not complete: missing'
@@ -495,8 +530,8 @@ describe('validateStage, what a stage must hold', () => {
   });
 
   it('refuses a staged ca.crt that is not the staged CA', async () => {
-    const one = await stagedCa();
-    const two = await otherCa('two');
+    const one = startingCa();
+    const two = otherCa();
     copyOver(join(two.dirs.pub, 'ca.crt'), join(one.dirs.pub, 'ca.crt'), MODES.publicCert);
     expect(() => validateStage(one.dirs, pub(ctx.layout))).toThrow(
       'the staged ca.crt is not the staged CA'
@@ -504,8 +539,8 @@ describe('validateStage, what a stage must hold', () => {
   });
 
   it('refuses a staged ca-meta.json that describes another CA', async () => {
-    const one = await stagedCa();
-    const two = await otherCa('two');
+    const one = startingCa();
+    const two = otherCa();
     copyOver(join(two.dirs.pub, 'ca-meta.json'), join(one.dirs.pub, 'ca-meta.json'), 0o640);
     expect(() => validateStage(one.dirs, pub(ctx.layout))).toThrow(
       'the staged ca-meta.json describes another CA'
@@ -513,7 +548,7 @@ describe('validateStage, what a stage must hold', () => {
   });
 
   it('refuses a staged leaf that is missing, or one the policy refuses', async () => {
-    const { dirs } = await stagedCa();
+    const { dirs } = startingCa();
     const leaf = join(dirs.pub, 'leaf.pem');
     chmodSync(leaf, 0o644);
     expect(() => validateStage(dirs, pub(ctx.layout))).toThrow(
@@ -528,7 +563,7 @@ describe('validateStage, what a stage must hold', () => {
 
 describe('stageCopiedCa', () => {
   it('copies a backed-up CA and makes a leaf that validates', async () => {
-    const source = await stagedCa();
+    const source = startingCa();
     const dirs = { ca: join(dir, 'ca.next-copy'), pub: join(dir, '.next-copy') };
     ensureDir(dirs.ca, { mode: 0o700 });
     ensureDir(dirs.pub, { mode: 0o750 });
@@ -538,8 +573,8 @@ describe('stageCopiedCa', () => {
   });
 
   it('refuses to stage a backup whose key does not match its certificate', async () => {
-    const source = await stagedCa();
-    const other = await otherCa('two');
+    const source = startingCa();
+    const other = otherCa();
     const backup = join(source.dirs.ca, 'ca');
     copyOver(join(other.dirs.ca, 'ca', 'ca.key'), join(backup, 'ca.key'), MODES.caFile);
     const dirs = { ca: join(dir, 'ca.next-copy'), pub: join(dir, '.next-copy') };
@@ -553,7 +588,7 @@ describe('stageCopiedCa', () => {
 
 describe('repairPublic, an unreadable ca-meta.json', () => {
   it('is rewritten from the CA instead of failing', async () => {
-    const { ca } = await stagedCa();
+    const { ca } = startingCa();
     repairPublic(ctx, ca);
     writeFileSync(paths(ctx.layout).meta, 'not json', { mode: 0o640 });
     expect(repairPublic(ctx, ca)).toEqual(['ca-meta.json']);
