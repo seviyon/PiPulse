@@ -143,10 +143,15 @@ jobs:
   tls-openssl4:
     # Issuance runs through the host's openssl, and OpenSSL 4 is arriving (Fedora rawhide ships it).
     # Runs the TLS package's tests there so a change in 4.x cannot break certificate issuance unseen.
-    # Not a required check of `main`: rawhide moves, so a break may be Fedora's, not ours.
+    # Not a required check of `main`. Node and OpenSSL come from the live rawhide repositories on every run
+    # (the image holds neither, so a digest pin would buy nothing), so this job may go red for reasons
+    # outside this repository.
+    # Fedora's nodejs links libssl 3 (process.versions.openssl is 3.5.x): only the `openssl` command line
+    # tool is OpenSSL 4, and that is what issuance uses.
     runs-on: ubuntu-26.04
+    timeout-minutes: 15
     container:
-      image: fedora:rawhide@sha256:78bb31de333664aa76c4bf54306791cd294c0bd4fbcfc4346e2286261de544c4
+      image: fedora:rawhide
       # The image is pulled before any step runs, so it logs in here (see the docker job).
       credentials:
         username: ${{ secrets.DOCKERHUB_USERNAME }}

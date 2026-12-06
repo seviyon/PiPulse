@@ -13,7 +13,14 @@ for 4.x to be accepted rather than reinstalling 3.
 
 With the version check widened (in `packages/tls/src/ca/issue.ts` and the test helper), the whole
 `packages/tls` suite passes on macOS OpenSSL 4.1.1: 1358 of 1359 tests; the one failure hardcodes
-"1.1.1 or 3.x". No issuance command needed changing. Not yet run: Linux OpenSSL 4.
+"1.1.1 or 3.x". No issuance command needed changing. The finished change was run on Linux too
+(Fedora rawhide, OpenSSL 4.0.3, Node 22.23.4). Final totals: macOS OpenSSL 4.1.1, 1338 passed and 8
+skipped; Fedora OpenSSL 4.0.3, 1331 passed and 15 skipped.
+
+## Review
+
+The issued CA and leaf were compared on OpenSSL 3.0.22 and 4.0.3: extensions, serial, dates and verify
+results were identical.
 
 ## Goals
 
