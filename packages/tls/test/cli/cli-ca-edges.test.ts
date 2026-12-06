@@ -1,10 +1,11 @@
 import { cpSync, rmSync, unlinkSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { main } from '../../src/cli.js';
 import { listBackups, paths, readMeta } from '../../src/ca/layout.js';
 import { NOW, testContext, type TestContext } from '../cli-context.js';
 import { tempDir } from '../helpers.js';
+import { takeSnapshot, type Snapshot } from '../snapshot.js';
 
 let dir: string;
 let tick = 0;
@@ -23,6 +24,25 @@ beforeEach(() => {
   tick = 0;
 });
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+/** An initialised CA, and the same after one `new-ca` (CA B active, CA A a backup), each made once. */
+let initialised: Snapshot;
+let rotated: Snapshot;
+beforeAll(async () => {
+  initialised = await takeSnapshot(async (snap) => {
+    expect(await main(['init'], testContext(snap))).toBe(0);
+  });
+  rotated = await takeSnapshot(async (snap) => {
+    expect(await main(['init'], testContext(snap))).toBe(0);
+    const next = testContext(snap);
+    next.setNow(NOW + 5000);
+    expect(await main(['new-ca', '--yes'], next)).toBe(0);
+  });
+});
+afterAll(() => {
+  initialised.dispose();
+  rotated.dispose();
+});
 
 describe('new-ca without a CA yet', () => {
   it('makes the first CA with no current scope to show and no IP scope by default', async () => {
@@ -44,8 +64,8 @@ describe('new-ca without a CA yet', () => {
 });
 
 describe('new-ca refusals', () => {
-  beforeEach(async () => {
-    expect(await main(['init'], testContext(dir))).toBe(0);
+  beforeEach(() => {
+    initialised.restore(dir);
   });
 
   it('will not replace an incomplete CA, and says how to recover', async () => {
@@ -96,9 +116,9 @@ describe('new-ca refusals', () => {
 describe('restore-ca refusals', () => {
   let backupName: string;
   let active: string;
-  beforeEach(async () => {
-    expect(await main(['init'], testContext(dir))).toBe(0);
-    expect(await main(['new-ca', '--yes'], later())).toBe(0);
+  beforeEach(() => {
+    rotated.restore(dir);
+    tick = 1;
     active = fingerprint();
     backupName = listBackups(testContext(dir).layout)[0]!.name;
   });

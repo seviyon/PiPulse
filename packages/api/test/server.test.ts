@@ -516,7 +516,9 @@ describe('api server process, a signal while it is still starting', () => {
     // Long enough for node to load the modules and register its handlers, short of the lock's end.
     await new Promise((resolve) => setTimeout(resolve, 2000));
     child.kill('SIGTERM');
-    await new Promise((resolve) => setTimeout(resolve, 1500));
+    // The signal only has to arrive while the database is still held; a default handler would
+    // kill the process at once, so a short wait is enough to tell.
+    await new Promise((resolve) => setTimeout(resolve, 300));
     holder.exec('ROLLBACK');
     holder.close();
     const [code, signal] = await exited;

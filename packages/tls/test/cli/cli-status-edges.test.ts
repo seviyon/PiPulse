@@ -1,6 +1,6 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { main } from '../../src/cli.js';
 import {
   activeLines,
@@ -15,6 +15,7 @@ import { paths, pub } from '../../src/ca/layout.js';
 import { prepareWork, stageNewCa, validateStage } from '../../src/ca/material.js';
 import { testContext, type TestContext } from '../cli-context.js';
 import { fixturePath, tempDir } from '../helpers.js';
+import { takeSnapshot, type Snapshot } from '../snapshot.js';
 
 let dir: string;
 let ctx: TestContext;
@@ -24,19 +25,29 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
-async function makeCa() {
-  prepareWork(ctx.layout);
-  const { constraints } = buildConstraints({ hostname: 'io', names: [], subnets: [] });
-  await runTransaction(ctx.layout, {
-    kind: 'init',
-    now: ctx.now(),
-    stage: async (dirs) => {
-      await stageNewCa(ctx, dirs, constraints, []);
-    },
-    validate: (dirs) => {
-      validateStage(dirs, pub(ctx.layout));
-    }
+/** The CA, made once; each test restores a copy of it into its own folder. */
+let made: Snapshot;
+beforeAll(async () => {
+  made = await takeSnapshot(async (snap) => {
+    const c = testContext(snap);
+    prepareWork(c.layout);
+    const { constraints } = buildConstraints({ hostname: 'io', names: [], subnets: [] });
+    await runTransaction(c.layout, {
+      kind: 'init',
+      now: c.now(),
+      stage: async (dirs) => {
+        await stageNewCa(c, dirs, constraints, []);
+      },
+      validate: (dirs) => {
+        validateStage(dirs, pub(c.layout));
+      }
+    });
   });
+});
+afterAll(() => made.dispose());
+
+async function makeCa() {
+  made.restore(dir);
 }
 
 const operatorContext = (cert: string) => {

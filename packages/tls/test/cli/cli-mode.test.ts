@@ -1,13 +1,24 @@
 import { chmodSync, existsSync, mkdirSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { main } from '../../src/cli.js';
 import { paths, readState, writeState } from '../../src/ca/layout.js';
 import { testContext, type TestContext } from '../cli-context.js';
 import { fixture, tempDir } from '../helpers.js';
+import { takeSnapshot, type Snapshot } from '../snapshot.js';
 
 let dir: string;
 let ctx: TestContext;
+
+/** An initialised CA, made once; each test starts from a copy of it in its own folder. */
+let initialised: Snapshot;
+beforeAll(async () => {
+  initialised = await takeSnapshot(async (snap) => {
+    expect(await main(['init'], testContext(snap))).toBe(0);
+  });
+});
+afterAll(() => initialised.dispose());
+
 beforeEach(() => {
   dir = tempDir();
   ctx = testContext(dir);
@@ -21,7 +32,7 @@ describe('enable', () => {
   });
 
   it('switches to HTTPS, restarts, checks health, and says what changed', async () => {
-    await main(['init'], ctx);
+    initialised.restore(dir);
     const run = testContext(dir);
     expect(await main(['enable', '--yes'], run)).toBe(0);
     expect(readState(ctx.layout)).toBe('https');
@@ -33,7 +44,7 @@ describe('enable', () => {
   });
 
   it('puts the previous mode back when HTTPS does not come up healthy', async () => {
-    await main(['init'], ctx);
+    initialised.restore(dir);
     writeState(ctx.layout, 'legacy-http');
     let calls = 0;
     const run = testContext(dir, {
@@ -51,14 +62,14 @@ describe('enable', () => {
   });
 
   it('removes state.json again when there was none, and gives up waiting after 30 s', async () => {
-    await main(['init'], ctx);
+    initialised.restore(dir);
     const run = testContext(dir, { health: async () => ({ code: 1, message: 'not answering' }) });
     expect(await main(['enable', '--yes'], run)).toBe(1);
     expect(existsSync(paths(ctx.layout).state)).toBe(false);
   });
 
   it('treats a failing restart as a failed switch: the old mode goes back, restarted and checked', async () => {
-    await main(['init'], ctx);
+    initialised.restore(dir);
     writeState(ctx.layout, 'legacy-http');
     let restarts = 0;
     const run = testContext(dir, {
@@ -75,7 +86,7 @@ describe('enable', () => {
   });
 
   it('refuses while PIPULSE_TLS=off would override it', async () => {
-    await main(['init'], ctx);
+    initialised.restore(dir);
     const run = testContext(dir);
     run.env['PIPULSE_TLS'] = 'off';
     expect(await main(['enable', '--yes'], run)).toBe(1);
@@ -84,7 +95,7 @@ describe('enable', () => {
   });
 
   it('in a container writes the state and asks for a restart instead', async () => {
-    await main(['init'], ctx);
+    initialised.restore(dir);
     const run = testContext(dir, { inContainer: true });
     expect(await main(['enable', '--yes'], run)).toBe(0);
     expect(run.restarts).toBe(0);
@@ -94,7 +105,7 @@ describe('enable', () => {
 
 describe('enable leaves things alone until confirmed, and when nothing is to do', () => {
   it('declining a repair-needing enable repairs nothing; confirming repairs and says so', async () => {
-    await main(['init'], ctx);
+    initialised.restore(dir);
     unlinkSync(paths(ctx.layout).publicCa);
     const declined = testContext(dir, { tty: true, ask: async () => false }); // answers no
     expect(await main(['enable'], declined)).toBe(1);
@@ -107,7 +118,7 @@ describe('enable leaves things alone until confirmed, and when nothing is to do'
   });
 
   it('says it is already on, without a restart, when HTTPS is on and healthy', async () => {
-    await main(['init'], ctx);
+    initialised.restore(dir);
     writeState(ctx.layout, 'https');
     const run = testContext(dir);
     expect(await main(['enable', '--yes'], run)).toBe(0);
@@ -116,7 +127,7 @@ describe('enable leaves things alone until confirmed, and when nothing is to do'
   });
 
   it('still switches (restarts) when state says https but the server is not healthy', async () => {
-    await main(['init'], ctx);
+    initialised.restore(dir);
     writeState(ctx.layout, 'https');
     let calls = 0;
     const run = testContext(dir, {
@@ -129,7 +140,7 @@ describe('enable leaves things alone until confirmed, and when nothing is to do'
 
   it('reports a failed put-back instead of losing the reason', async () => {
     if (process.getuid?.() === 0) return;
-    await main(['init'], ctx);
+    initialised.restore(dir);
     const run = testContext(dir, {
       health: async () => ({ code: 1, message: 'not answering' }),
       restart: async () => {
@@ -208,7 +219,7 @@ describe('enable over a certificate browsers would refuse', () => {
   const DAY = 86_400_000;
 
   it('refuses an expired generated certificate and changes nothing', async () => {
-    await main(['init'], ctx);
+    initialised.restore(dir);
     const later = testContext(dir);
     later.setNow(ctx.now() + 100 * DAY);
     expect(await main(['enable', '--yes'], later)).toBe(1);
@@ -218,7 +229,7 @@ describe('enable over a certificate browsers would refuse', () => {
   });
 
   it('refuses a certificate that is not valid yet, pointing at the clock', async () => {
-    await main(['init'], ctx);
+    initialised.restore(dir);
     const earlier = testContext(dir);
     earlier.setNow(ctx.now() - 10 * DAY);
     expect(await main(['enable', '--yes'], earlier)).toBe(1);
@@ -252,7 +263,7 @@ describe('disable', () => {
   });
 
   it('keeps the certificates and rolls back if HTTP does not come up', async () => {
-    await main(['init'], ctx);
+    initialised.restore(dir);
     writeState(ctx.layout, 'https');
     const run = testContext(dir, { health: async () => ({ code: 1, message: 'not answering' }) });
     expect(await main(['disable', '--yes'], run)).toBe(1);

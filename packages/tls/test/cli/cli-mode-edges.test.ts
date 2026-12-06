@@ -1,13 +1,24 @@
 import { chmodSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { main } from '../../src/cli.js';
 import { paths, readState, writeState } from '../../src/ca/layout.js';
 import { testContext, type TestContext } from '../cli-context.js';
 import { fixturePath, tempDir } from '../helpers.js';
+import { takeSnapshot, type Snapshot } from '../snapshot.js';
 
 let dir: string;
 let ctx: TestContext;
+
+/** An initialised CA, made once; each test starts from a copy of it in its own folder. */
+let initialised: Snapshot;
+beforeAll(async () => {
+  initialised = await takeSnapshot(async (snap) => {
+    expect(await main(['init'], testContext(snap))).toBe(0);
+  });
+});
+afterAll(() => initialised.dispose());
+
 beforeEach(async () => {
   dir = tempDir();
   ctx = testContext(dir);
@@ -17,7 +28,7 @@ const errors = (run: TestContext) => run.errors.join('\n');
 
 describe('enable, refusals before anything changes', () => {
   beforeEach(async () => {
-    expect(await main(['init'], ctx)).toBe(0);
+    initialised.restore(dir);
   });
 
   it('refuses an incomplete CA and says what is missing', async () => {
@@ -64,7 +75,7 @@ describe('enable, refusals before anything changes', () => {
 
 describe('a settings value that blocks the switch', () => {
   beforeEach(async () => {
-    expect(await main(['init'], ctx)).toBe(0);
+    initialised.restore(dir);
   });
 
   it('is reported and the previous state put back, not applied', async () => {
@@ -99,7 +110,7 @@ describe('a settings value that blocks the switch', () => {
 
 describe('a switch whose rollback also fails', () => {
   it('says the restart failed both times, then reports the result of the check', async () => {
-    expect(await main(['init'], ctx)).toBe(0);
+    initialised.restore(dir);
     writeState(ctx.layout, 'legacy-http');
     const run = testContext(dir, {
       restart: async () => {
@@ -117,7 +128,7 @@ describe('a switch whose rollback also fails', () => {
 
 describe('disable', () => {
   beforeEach(async () => {
-    expect(await main(['init'], ctx)).toBe(0);
+    initialised.restore(dir);
     writeState(ctx.layout, 'https');
   });
 
