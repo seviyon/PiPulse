@@ -433,15 +433,20 @@ describe('parseOpensslVersion', () => {
     expect(parseOpensslVersion('OpenSSL 1.1.1wx  11 Sep')).toBe('1.1.1wx');
     expect(parseOpensslVersion('OpenSSL 3.0.1')).toBe('3.0.1');
     expect(parseOpensslVersion('OpenSSL 3.10.22-dev')).toBe('3.10.22-dev');
+    expect(parseOpensslVersion('OpenSSL 4.0.0')).toBe('4.0.0');
+    expect(parseOpensslVersion('OpenSSL 4.12.30-dev')).toBe('4.12.30-dev');
     expect(parseOpensslVersion('\n  OpenSSL 3.0.17 1 Jul\n')).toBe('3.0.17');
     expect(() => parseOpensslVersion('xOpenSSL 3.0.1')).toThrow(IssueError);
     expect(() => parseOpensslVersion('Not OpenSSL 3.0.1')).toThrow(IssueError);
     expect(() => parseOpensslVersion('OpenSSL 1.1.0')).toThrow(IssueError);
     expect(() => parseOpensslVersion('OpenSSL 3.0')).toThrow(IssueError);
+    expect(() => parseOpensslVersion('OpenSSL 4.0')).toThrow(IssueError);
+    expect(() => parseOpensslVersion('OpenSSL 5.0.0')).toThrow(IssueError);
+    expect(() => parseOpensslVersion('OpenSSL 24.0.0')).toThrow(IssueError);
   });
 
   it('says what it found, trimmed and cut at 60 characters', () => {
-    const prefix = 'PiPulse needs OpenSSL 1.1.1 or 3.x (sudo apt install openssl), found: ';
+    const prefix = 'PiPulse needs OpenSSL 1.1.1, 3.x or 4.x (sudo apt install openssl), found: ';
     expect(() => parseOpensslVersion('')).toThrow(new IssueError(`${prefix}nothing`));
     expect(() => parseOpensslVersion('  \n ')).toThrow(new IssueError(`${prefix}nothing`));
     expect(() => parseOpensslVersion('  LibreSSL 3.3.6\n')).toThrow(
@@ -457,7 +462,7 @@ describe('running openssl', () => {
   it('asks for the version with the single argument "version", from /', async () => {
     resetLog();
     const version = await opensslVersion(wrapper);
-    expect(version).toMatch(/^3\.\d+\.\d+|^1\.1\.1/);
+    expect(version).toMatch(/^(3|4)\.\d+\.\d+|^1\.1\.1/);
     const [call] = calls('version');
     expect(call!.args).toEqual(['version']);
     expect(call!.cwd).toBe('/');
