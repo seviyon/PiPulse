@@ -10,7 +10,7 @@ import {
 } from 'node:fs';
 import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { cli, ignoreClosedPipe, lockFor, main } from '../../src/cli.js';
 import { collectStatus, formatStatus } from '../../src/cli/cmd-status.js';
 import { REFUSE_LINE } from '../../src/settings/config.js';
@@ -20,6 +20,7 @@ import { paths, pub, writeState } from '../../src/ca/layout.js';
 import { prepareWork, stageNewCa, validateStage } from '../../src/ca/material.js';
 import { testContext, type TestContext } from '../cli-context.js';
 import { tempDir } from '../helpers.js';
+import { takeSnapshot, type Snapshot } from '../snapshot.js';
 
 let dir: string;
 let ctx: TestContext;
@@ -29,19 +30,33 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
-async function makeCa(subnets: string[] = []) {
-  prepareWork(ctx.layout);
+async function buildCa(c: TestContext, subnets: string[]) {
+  prepareWork(c.layout);
   const { constraints } = buildConstraints({ hostname: 'io', names: [], subnets });
-  await runTransaction(ctx.layout, {
+  await runTransaction(c.layout, {
     kind: 'init',
-    now: ctx.now(),
+    now: c.now(),
     stage: async (dirs) => {
-      await stageNewCa(ctx, dirs, constraints, []);
+      await stageNewCa(c, dirs, constraints, []);
     },
     validate: (dirs) => {
-      validateStage(dirs, pub(ctx.layout));
+      validateStage(dirs, pub(c.layout));
     }
   });
+}
+
+/** The default CA (no subnets), made once; a test with subnets builds its own. */
+let defaultCa: Snapshot;
+beforeAll(async () => {
+  defaultCa = await takeSnapshot(async (snap) => {
+    await buildCa(testContext(snap), []);
+  });
+});
+afterAll(() => defaultCa.dispose());
+
+async function makeCa(subnets: string[] = []) {
+  if (subnets.length === 0) defaultCa.restore(dir);
+  else await buildCa(ctx, subnets);
 }
 
 describe('main', () => {

@@ -42,43 +42,31 @@ interface Options {
   subject?: (i: number) => string;
 }
 
-/** root → (intermediates) → leaf, written to the temp folder; returns what inspectMaterial takes. */
-function chain(options: Options) {
+/**
+ * root → (intermediates) → leaf, written to the temp folder; returns what inspectMaterial takes.
+ * The root and intermediates depend only on the options other than `san`, so each distinct set is
+ * made once and every leaf is issued from it afresh (the CA's own properties are the subject of
+ * the tests that pass different options, and those get their own hierarchy).
+ */
+const hierarchies = new Map<
+  string,
+  { id: string; issuer: string; names: string[]; rootPem: string }
+>();
+
+function hierarchy(options: Options) {
+  const depth = options.depth ?? 1;
+  const cacheKey = JSON.stringify([
+    options.root,
+    options.intermediate,
+    options.rootPathLen,
+    depth,
+    Array.from({ length: depth }, (_, i) => (options.subject ? options.subject(i) : `Int ${i}`))
+  ]);
+  const cached = hierarchies.get(cacheKey);
+  if (cached) return cached;
   const id = `c${++counter}`;
   const f = (name: string) => join(dir, `${id}-${name}`);
-  const key = (name: string) =>
-    openssl('ecparam', '-name', 'prime256v1', '-genkey', '-noout', '-out', f(`${name}.key`));
-  const sign = (name: string, issuer: string, subject: string, ext: string[]) => {
-    writeFileSync(f(`${name}.ext`), `${ext.join('\n')}\n`);
-    openssl(
-      'req',
-      '-new',
-      '-key',
-      f(`${name}.key`),
-      '-subj',
-      `/CN=${subject}`,
-      '-out',
-      f(`${name}.csr`)
-    );
-    openssl(
-      'x509',
-      '-req',
-      '-in',
-      f(`${name}.csr`),
-      '-CA',
-      f(`${issuer}.crt`),
-      '-CAkey',
-      f(`${issuer}.key`),
-      '-CAcreateserial',
-      '-days',
-      '30',
-      '-extfile',
-      f(`${name}.ext`),
-      '-out',
-      f(`${name}.crt`)
-    );
-  };
-  key('root');
+  key(f, 'root');
   const rootBasic = `basicConstraints=critical,CA:TRUE${
     options.rootPathLen === undefined ? '' : `,pathlen:${options.rootPathLen}`
   }`;
@@ -104,12 +92,11 @@ function chain(options: Options) {
     f('root.crt')
   );
   let issuer = 'root';
-  const depth = options.depth ?? 1;
   const names: string[] = [];
   for (let i = 0; i < depth; i++) {
     const name = `int${i}`;
-    key(name);
-    sign(name, issuer, options.subject ? options.subject(i) : `Int ${i}`, [
+    key(f, name);
+    sign(f, name, issuer, options.subject ? options.subject(i) : `Int ${i}`, [
       'basicConstraints=critical,CA:TRUE',
       'keyUsage=keyCertSign',
       ...(i === 0 ? (options.intermediate ?? []) : [])
@@ -117,13 +104,77 @@ function chain(options: Options) {
     names.unshift(name);
     issuer = name;
   }
-  key('leaf');
-  sign('leaf', issuer, 'leaf', [`subjectAltName=${options.san}`, 'extendedKeyUsage=serverAuth']);
-  const read = (name: string) => readFileSync(f(`${name}.crt`), 'utf8');
+  const made = { id, issuer, names, rootPem: readFileSync(f('root.crt'), 'utf8') };
+  hierarchies.set(cacheKey, made);
+  return made;
+}
+
+type Namer = (name: string) => string;
+function key(f: Namer, name: string) {
+  openssl('ecparam', '-name', 'prime256v1', '-genkey', '-noout', '-out', f(`${name}.key`));
+}
+function sign(f: Namer, name: string, issuer: string, subject: string, ext: string[]) {
+  writeFileSync(f(`${name}.ext`), `${ext.join('\n')}\n`);
+  openssl(
+    'req',
+    '-new',
+    '-key',
+    f(`${name}.key`),
+    '-subj',
+    `/CN=${subject}`,
+    '-out',
+    f(`${name}.csr`)
+  );
+  openssl(
+    'x509',
+    '-req',
+    '-in',
+    f(`${name}.csr`),
+    '-CA',
+    f(`${issuer}.crt`),
+    '-CAkey',
+    f(`${issuer}.key`),
+    '-CAcreateserial',
+    '-days',
+    '30',
+    '-extfile',
+    f(`${name}.ext`),
+    '-out',
+    f(`${name}.crt`)
+  );
+}
+
+function chain(options: Options) {
+  const h = hierarchy(options);
+  const leafId = `${h.id}-l${++counter}`;
+  const f = (name: string) => join(dir, `${h.id}-${name}`);
+  const lf = (name: string) => join(dir, `${leafId}-${name}`);
+  // the leaf's issuer is the hierarchy's last intermediate, whose files live under the hierarchy id
+  writeFileSync(lf('leaf.ext'), `subjectAltName=${options.san}\nextendedKeyUsage=serverAuth\n`);
+  key(lf, 'leaf');
+  openssl('req', '-new', '-key', lf('leaf.key'), '-subj', '/CN=leaf', '-out', lf('leaf.csr'));
+  openssl(
+    'x509',
+    '-req',
+    '-in',
+    lf('leaf.csr'),
+    '-CA',
+    f(`${h.issuer}.crt`),
+    '-CAkey',
+    f(`${h.issuer}.key`),
+    '-CAcreateserial',
+    '-days',
+    '30',
+    '-extfile',
+    lf('leaf.ext'),
+    '-out',
+    lf('leaf.crt')
+  );
+  const read = (path: string) => readFileSync(path, 'utf8');
   return {
-    keyPem: readFileSync(f('leaf.key'), 'utf8'),
-    certPems: [read('leaf'), ...names.map(read)],
-    rootPem: read('root')
+    keyPem: read(lf('leaf.key')),
+    certPems: [read(lf('leaf.crt')), ...h.names.map((n) => read(f(`${n}.crt`)))],
+    rootPem: h.rootPem
   };
 }
 
