@@ -174,11 +174,12 @@ function HttpsBody({ tls, now }: { tls: Https; now: number }) {
 export function CertificateSection({ session }: { session: Session }) {
   const [config, setConfig] = useState<TlsConfig | 'loading' | 'error'>('loading');
   useEffect(() => {
-    const load = () =>
-      getJson<TlsConfig>('/api/config', isTlsConfig).then(setConfig, () =>
+    const load = () => {
+      void getJson<TlsConfig>('/api/config', isTlsConfig).then(setConfig, () =>
         // A failed refresh keeps the last good view; only the first load shows the error.
         setConfig((current) => (typeof current === 'object' ? current : 'error'))
       );
+    };
     load();
     const timer = setInterval(load, REFRESH_MS);
     const onVisible = () => {
