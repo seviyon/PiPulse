@@ -151,7 +151,7 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     container:
-      image: fedora:rawhide@sha256:78bb31de333664aa76c4bf54306791cd294c0bd4fbcfc4346e2286261de544c4
+      image: fedora:rawhide
       # The image is pulled before any step runs, so it logs in here (see the docker job).
       credentials:
         username: ${{ secrets.DOCKERHUB_USERNAME }}
