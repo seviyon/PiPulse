@@ -107,7 +107,9 @@ describe('walking the extensions', () => {
 
 describe('pathLenConstraint', () => {
   it('reads an empty INTEGER as 0 even when the next byte has its high bit set', () => {
-    const cert = withParts(basic(der(0x02), Buffer.from([0x80, 0x00])));
+    // The byte after the empty INTEGER belongs to the next extension (a tag with its high bit set),
+    // not to basicConstraints, so a reader that peeks past the INTEGER would call it negative.
+    const cert = withParts(basic(der(0x02)), der(0x80));
     expect(pathLength(cert)).toBe(0);
   });
 

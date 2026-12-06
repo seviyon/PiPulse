@@ -437,6 +437,132 @@ describe('the certificate constraint reader on generated and damaged input', () 
     );
   });
 
+  describe('basicConstraints', () => {
+    const basic = (...parts: Buffer[]) => withParts(extension(BASIC, der(0x30, ...parts)));
+    const flag = (...value: number[]) => der(0x01, Buffer.from(value));
+    const integer = (...value: number[]) => der(0x02, Buffer.from(value));
+    const octets = der(0x04, Buffer.from([1]));
+
+    it('reads back the path length it was given', () => {
+      fc.assert(
+        fc.property(fc.nat(127), fc.boolean(), (limit, withFlag) => {
+          const parts = [...(withFlag ? [flag(0xff)] : []), integer(limit)];
+          expect(pathLength(basic(...parts))).toBe(limit);
+        }),
+        fuzz(100)
+      );
+    });
+
+    it('reads a flag of any one-byte value as the flag OpenSSL reads it as', () => {
+      for (const value of [0x00, 0x01, 0x05, 0x80, 0xff]) {
+        expect(pathLength(basic(flag(value), integer(2))), String(value)).toBe(2);
+        expect(pathLength(basic(flag(value))), String(value)).toBeUndefined();
+      }
+    });
+
+    it('reads no limit when there is none', () => {
+      expect(pathLength(basic())).toBeUndefined();
+      expect(pathLength(basic(flag(0xff)))).toBeUndefined();
+      expect(pathLength(basic(flag(0x00)))).toBeUndefined();
+    });
+
+    it('reads a limit whose tag is damaged as unreadable', () => {
+      fc.assert(
+        fc.property(
+          fc.nat(255).filter((tag) => tag !== 0x01 && tag !== 0x02),
+          fc.nat(127),
+          fc.boolean(),
+          (tag, limit, withFlag) => {
+            const parts = [...(withFlag ? [flag(0xff)] : []), der(tag, Buffer.from([limit]))];
+            expect(pathLength(basic(...parts))).toBe('unreadable');
+          }
+        ),
+        fuzz(200)
+      );
+    });
+
+    it('reads anything but an optional BOOLEAN then an optional INTEGER as unreadable', () => {
+      const cases: Record<string, Buffer[]> = {
+        'two integers': [integer(1), integer(2)],
+        'a flag and two integers': [flag(0xff), integer(1), integer(2)],
+        'an integer before the flag': [integer(1), flag(0xff)],
+        'a trailing octet string': [flag(0xff), integer(1), octets],
+        'a lone octet string': [octets],
+        'a flag and a trailing octet string': [flag(0xff), octets],
+        'two flags': [flag(0xff), flag(0xff)],
+        'a flag of two bytes': [flag(0xff, 0xff), integer(1)],
+        'an empty flag': [flag(), integer(1)]
+      };
+      for (const [name, parts] of Object.entries(cases)) {
+        expect(pathLength(basic(...parts)), name).toBe('unreadable');
+      }
+    });
+
+    it('keeps reading a negative limit as unreadable and a long one as no limit', () => {
+      expect(pathLength(basic(integer(0x80)))).toBe('unreadable');
+      expect(pathLength(basic(integer(0x01, 0x00, 0x00)))).toBeUndefined();
+    });
+
+    /** The DER items directly inside `buf`, each as [tag, content]. */
+    const split = (buf: Buffer): [number, Buffer][] => {
+      const out: [number, Buffer][] = [];
+      for (let at = 0; at < buf.length;) {
+        let length = buf[at + 1]!;
+        let start = at + 2;
+        if (length & 0x80) {
+          const count = length & 0x7f;
+          length = Number.parseInt(buf.toString('hex', start, start + count), 16);
+          start += count;
+        }
+        out.push([buf[at]!, buf.subarray(start, start + length)]);
+        at = start + length;
+      }
+      return out;
+    };
+    /** `raw` with the value inside its basicConstraints OCTET STRING replaced, every length redone. */
+    const withBasicValue = (raw: Buffer, value: Buffer): Buffer => {
+      const [cert] = split(raw);
+      const [tbs, ...tail] = split(cert![1]);
+      const tbsParts = split(tbs![1]);
+      const rebuilt = tbsParts.map(([tag, content]) => {
+        if (tag !== 0xa3) return der(tag, content);
+        const [list] = split(content);
+        const exts = split(list![1]).map(([extTag, extContent]) => {
+          const [oid, ...more] = split(extContent);
+          if (oid![1].toString('hex') !== BASIC) return der(extTag, extContent);
+          const octetsAt = more.findIndex(([t]) => t === 0x04);
+          const parts = more.map(([t, c], i) => der(t, i === octetsAt ? value : c));
+          return der(extTag, der(0x06, oid![1]), ...parts);
+        });
+        return der(0xa3, der(0x30, ...exts));
+      });
+      return der(0x30, der(0x30, ...rebuilt), ...tail.map(([t, c]) => der(t, c)));
+    };
+
+    it('reads a real CA whose basicConstraints carries an extra element as unreadable', () => {
+      const ca = new X509Certificate(fixture('root-ca.crt'));
+      const original = pathLength(ca);
+      expect(original).toBeUndefined();
+      // The helper itself must leave a certificate as it was when the value is unchanged.
+      const [, ext] = split(split(split(ca.raw)[0]![1])[0]![1]).filter(([t]) => t === 0xa3)[0]!;
+      const value = split(
+        split(
+          split(split(ext)[0]![1]).find(([, c]) => c.toString('hex').startsWith('0603551d13'))![1]
+        ).find(([t]) => t === 0x04)![1]
+      )[0]![1];
+      const asIs = withBasicValue(ca.raw, der(0x30, value));
+      expect(asIs.equals(ca.raw)).toBe(true);
+      expect(new X509Certificate(asIs).raw.equals(ca.raw)).toBe(true);
+      // The same certificate, with elements Node still parses but no limit can be read from.
+      for (const extra of [octets, flag(0xff), der(0x30)]) {
+        const damaged = withBasicValue(ca.raw, der(0x30, value, extra));
+        expect(pathLength(asCert(damaged))).toBe('unreadable');
+      }
+      // And with a real limit appended after the flag the CA carries: read back.
+      expect(pathLength(asCert(withBasicValue(ca.raw, der(0x30, value, integer(2)))))).toBe(2);
+    });
+  });
+
   it('violatesNameConstraints never throws, and unconstrained names pass', () => {
     const names: fc.Arbitrary<LeafNames> = fc.record(
       {

@@ -93,8 +93,20 @@ export function pathLength(cert: X509Certificate): number | Unreadable | undefin
   if (value === 'unreadable' || value.tag !== 0x30) return 'unreadable';
   const kids = children(der, value);
   if (!kids) return 'unreadable';
-  const integer = kids.find((item) => item.tag === 0x02);
+  // BasicConstraints ::= SEQUENCE { cA BOOLEAN DEFAULT FALSE, pathLenConstraint INTEGER OPTIONAL }.
+  // Anything else (a damaged tag, a second element, trailing bytes) is not a limit this reader can
+  // see, so it must not read as "no limit".
+  let rest = kids;
+  const flag = rest[0];
+  if (flag?.tag === 0x01) {
+    // Any one byte: OpenSSL reads a non-zero BOOLEAN as true, whatever its value.
+    if (flag.end - flag.start !== 1) return 'unreadable';
+    rest = rest.slice(1);
+  }
+  if (rest.length > 1) return 'unreadable';
+  const integer = rest[0];
   if (!integer) return undefined;
+  if (integer.tag !== 0x02) return 'unreadable';
   const size = integer.end - integer.start;
   if (size > 0 && (der[integer.start]! & 0x80) !== 0) return 'unreadable'; // negative
   if (size > 2) return undefined;
