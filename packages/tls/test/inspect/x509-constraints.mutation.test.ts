@@ -140,6 +140,23 @@ describe('matching', () => {
     expect(ipInSubtree(Buffer.from([10, 0, 0, 1]), everything)).toBe(false);
   });
 
+  it('does not match an address of one family against a subtree of the other, in either direction', () => {
+    // An IPv6 address whose first bytes spell 10.0.0.0/8, against an IPv4 subtree 10.0.0.0/8, and
+    // an IPv4 address against an IPv6 subtree whose first bytes it equals.
+    const v4Subtree = { address: Buffer.from([10, 0, 0, 0]), mask: Buffer.from([255, 0, 0, 0]) };
+    const v6Address = Buffer.alloc(16);
+    v6Address[0] = 10;
+    expect(ipInSubtree(v6Address, v4Subtree)).toBe(false);
+    const v6Subtree = {
+      address: Buffer.from([10, 0, 0, 0, ...Array<number>(12).fill(0)]),
+      mask: Buffer.from([255, 0, 0, 0, ...Array<number>(12).fill(0)])
+    };
+    expect(ipInSubtree(Buffer.from([10, 1, 2, 3]), v6Subtree)).toBe(false);
+    // The same family still matches.
+    expect(ipInSubtree(Buffer.from([10, 1, 2, 3]), v4Subtree)).toBe(true);
+    expect(ipInSubtree(Buffer.from([11, 1, 2, 3]), v4Subtree)).toBe(false);
+  });
+
   const none = { dns: [], ip: [] };
   it('accepts a name that is in any one of several permitted subtrees', () => {
     const permitted = { dns: ['a.test', 'b.test'], ip: [] };
