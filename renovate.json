@@ -18,6 +18,11 @@
       "automerge": false
     },
     {
+      "description": "The tls-openssl4 job's Fedora rawhide image holds neither Node nor OpenSSL (dnf installs both from the live repositories on every run), so a digest pin buys no reproducibility and only makes PRs.",
+      "matchPackageNames": ["fedora"],
+      "pinDigests": false
+    },
+    {
       "description": "PiPulse's own image in compose.yaml follows :latest; the release stamps the shipped file with its tag, so a digest pin only goes stale.",
       "matchManagers": ["docker-compose"],
       "matchPackageNames": ["ghcr.io/seviyon/pipulse"],
