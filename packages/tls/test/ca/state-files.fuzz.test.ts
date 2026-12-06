@@ -385,7 +385,7 @@ describe('the state-file parsers on generated and damaged documents', () => {
         ),
         fc.boolean(),
         (extra, first) => {
-          const text = first ? open.replace('{', `{${extra},`) + '}' : `${open},${extra}}`;
+          const text = first ? `{${extra},${open.slice(1)}}` : `${open},${extra}}`;
           expect(() => parse(text)).toThrow(/unknown key|not valid|duplicate/);
           expect(({} as Record<string, unknown>)['mode']).toBeUndefined();
           expect(({} as Record<string, unknown>)['version']).toBeUndefined();
