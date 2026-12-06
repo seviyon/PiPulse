@@ -441,6 +441,8 @@ describe('parseOpensslVersion', () => {
     expect(() => parseOpensslVersion('OpenSSL 1.1.0')).toThrow(IssueError);
     expect(() => parseOpensslVersion('OpenSSL 3.0')).toThrow(IssueError);
     expect(() => parseOpensslVersion('OpenSSL 4.0')).toThrow(IssueError);
+    expect(() => parseOpensslVersion('OpenSSL 4.0.x')).toThrow(IssueError);
+    expect(() => parseOpensslVersion('OpenSSL 3.0.')).toThrow(IssueError);
     expect(() => parseOpensslVersion('OpenSSL 5.0.0')).toThrow(IssueError);
     expect(() => parseOpensslVersion('OpenSSL 24.0.0')).toThrow(IssueError);
   });
