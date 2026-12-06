@@ -17,6 +17,17 @@ import {
 } from '../../src/ca/constraints.js';
 import { fuzz } from '../fuzz.js';
 
+/**
+ * A guard that a generator reaches both sides. It scales with the run count, so a shorter
+ * `PIPULSE_FUZZ_RUNS` override cannot fail it (a longer one keeps the full floor).
+ */
+const reaches = (count: number, floor: number, planned: number): void => {
+  const runs = fuzz(planned).numRuns;
+  if (floor === 0 && runs < planned) return;
+  const needed = Math.floor(floor * Math.min(1, runs / planned));
+  expect(count).toBeGreaterThanOrEqual(needed + (needed === floor ? 1 : 0));
+};
+
 /** Runs `parse`; returns its result, or undefined after checking the error is a ConstraintError. */
 function attempt<T>(parse: () => T): T | undefined {
   try {
@@ -132,7 +143,7 @@ describe('parseAddress on generated and damaged text', () => {
       }),
       fuzz(1500)
     );
-    expect(accepted).toBeGreaterThan(100);
+    reaches(accepted, 100, 1500);
   });
 
   it('reads dotted IPv4 exactly, with any outer whitespace and case', () => {
@@ -299,7 +310,7 @@ describe('parseCidr and checkSubnet on generated and damaged text', () => {
       }),
       fuzz(1000)
     );
-    expect(refused).toBeGreaterThan(300);
+    reaches(refused, 300, 1000);
   });
 
   it('refuse a prefix longer than the family allows, and a missing, signed or extra part', () => {
@@ -369,7 +380,7 @@ describe('parseCidr and checkSubnet on generated and damaged text', () => {
       }),
       fuzz(1500)
     );
-    expect(reached).toBeGreaterThan(100);
+    reaches(reached, 100, 1500);
     expect(() => checkSubnet('10.0.0.0/0')).toThrow(ConstraintError);
     for (const text of ['0.0.0.0/0', '::/0']) {
       expect(() => checkSubnet(text)).toThrow(/broader than/);
@@ -400,7 +411,7 @@ describe('parseCidr and checkSubnet on generated and damaged text', () => {
       ),
       fuzz(500)
     );
-    expect(accepted).toBeGreaterThan(0);
+    reaches(accepted, 0, 500);
   });
 
   it('what checkSubnet accepts never touches loopback, link-local, multicast or mapped space', () => {
@@ -466,7 +477,7 @@ describe('canonicalName on generated and damaged text', () => {
       }),
       fuzz(1500)
     );
-    expect(accepted).toBeGreaterThan(100);
+    reaches(accepted, 100, 1500);
   });
 });
 
@@ -529,7 +540,7 @@ describe('buildConstraints on generated and damaged operator text', () => {
       ),
       fuzz(1500)
     );
-    expect(accepted).toBeGreaterThan(50);
+    reaches(accepted, 50, 1500);
     // companion: the refusal side is reached, on the exact things the code says it refuses
     fc.assert(
       fc.property(
@@ -562,7 +573,7 @@ describe('buildConstraints on generated and damaged operator text', () => {
       }),
       fuzz(300)
     );
-    expect(withSingleLabelRefusals).toBeGreaterThan(0);
+    reaches(withSingleLabelRefusals, 0, 300);
   });
 
   it('reports an address in the name list as a warning, never as a name', () => {
@@ -646,6 +657,6 @@ describe('parseConstraints on generated and damaged values', () => {
       ),
       fuzz(1500)
     );
-    expect(damagedRefused).toBeGreaterThan(100);
+    reaches(damagedRefused, 100, 1500);
   });
 });

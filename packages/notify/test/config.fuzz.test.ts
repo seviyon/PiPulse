@@ -9,6 +9,17 @@ import {
 } from '../src/config.js';
 import { fuzz } from './fuzz.js';
 
+/**
+ * A guard that a generator reaches both sides. It scales with the run count, so a shorter
+ * `PIPULSE_FUZZ_RUNS` override cannot fail it (a longer one keeps the full floor).
+ */
+const reaches = (count: number, floor: number, planned: number): void => {
+  const runs = fuzz(planned).numRuns;
+  if (floor === 0 && runs < planned) return;
+  const needed = Math.floor(floor * Math.min(1, runs / planned));
+  expect(count).toBeGreaterThanOrEqual(needed + (needed === floor ? 1 : 0));
+};
+
 const NAME = 'notify.json';
 /** Planted in every URL path and query, every header value and every body, to be looked for in errors. */
 const SECRET = 'Zq7xK9mTokenPart2';
@@ -173,8 +184,8 @@ describe('parseNotifyConfig, on any input', () => {
       }),
       fuzz(3000)
     );
-    expect(accepted).toBeGreaterThan(100);
-    expect(refused).toBeGreaterThan(100);
+    reaches(accepted, 100, 3000);
+    reaches(refused, 100, 3000);
   });
 
   it('throws only NotifyConfigError for any file text, with no secret from damaged JSON', () => {

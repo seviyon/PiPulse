@@ -13,6 +13,17 @@ import {
 } from '../src/rules.js';
 import { fuzz } from './fuzz.js';
 
+/**
+ * A guard that a generator reaches both sides. It scales with the run count, so a shorter
+ * `PIPULSE_FUZZ_RUNS` override cannot fail it (a longer one keeps the full floor).
+ */
+const reaches = (count: number, floor: number, planned: number): void => {
+  const runs = fuzz(planned).numRuns;
+  if (floor === 0 && runs < planned) return;
+  const needed = Math.floor(floor * Math.min(1, runs / planned));
+  expect(count).toBeGreaterThanOrEqual(needed + (needed === floor ? 1 : 0));
+};
+
 const WHERE = 'rules.json rules[3]';
 
 const attempt = (raw: unknown, source: 'file' | 'saved' = 'file'): Entry | Error => {
@@ -165,8 +176,8 @@ describe('parseRuleEntry, on any input', () => {
         }),
         fuzz(4000)
       );
-      expect(accepted).toBeGreaterThan(100);
-      expect(refused).toBeGreaterThan(100);
+      reaches(accepted, 100, 4000);
+      reaches(refused, 100, 4000);
     }
   );
 
@@ -373,7 +384,7 @@ describe('resolveRules and readRulesFile', () => {
       }),
       fuzz(2000)
     );
-    expect(accepted).toBeGreaterThan(20);
+    reaches(accepted, 20, 2000);
   });
 
   it('accepts a rules file of generated valid rules on known metrics', () => {
