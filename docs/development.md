@@ -41,6 +41,18 @@ PIPULSE_DB_PATH=~/pipulse-data/pipulse.sqlite npm run start --workspace=packages
 
 A test file is named after the module it tests, so it sorts next to it: `ca/lock.test.ts` for `src/ca/lock.ts`, `cli-edges.test.ts` (or `lock-race.test.ts`) for a part of its behaviour that needs its own file, and `lock.mutation.test.ts` for the cases added to kill surviving mutants. Coverage is collected per package, so the tests for a module live in that module's package, never only in another one's.
 
+## Fuzz tests
+
+The parsers written by hand (PEM files, the certificate constraint reader, the `Host` and `Cookie` headers) also have property tests: [fast-check](https://fast-check.dev/) generates and damages inputs and checks what must hold for all of them. They are the `*.fuzz.test.ts` files beside each package's other tests, and `npm test` runs them with a fixed seed and run count, so every run sees the same inputs. Each package that has them has its own copy of the settings in `test/fuzz.ts`.
+
+For a long pass over new inputs, from the repository root after `npm run build`:
+
+```bash
+PIPULSE_FUZZ_RUNS=200000 PIPULSE_FUZZ_SEED=$RANDOM npx vitest run fuzz --testTimeout=0
+```
+
+`PIPULSE_FUZZ_RUNS` replaces the run count of every property (a value that isn't a positive integer is an error, as is a seed that isn't an integer). A failure prints the seed and the smallest input that still fails: run it again with that seed and the same run count, and turn the input into an ordinary test.
+
 ## Mutation testing
 
 Coverage says which lines the tests ran; mutation testing says whether they would notice a change. [StrykerJS](https://stryker-mutator.io/) makes small edits to a source file (a `<` turned into `<=`, a condition forced to `true`, a string emptied), runs the tests for each edit, and reports the ones no test failed on ("survived").
