@@ -110,6 +110,52 @@ describe('Host headers, generated and damaged', () => {
     }
   });
 
+  it('accepts only the host, its dot or its brackets, and an optional port', () => {
+    // A host name or IPv4 address is written plain or with one trailing dot, IPv6 only in
+    // brackets, and any of them may be followed by :1 to :99999. A zone id stays part of the
+    // host, so the oracle works from the host hostOf returns and never re-reads it.
+    const seen = new Set<string>();
+    const wrapped = fc
+      .tuple(
+        fc.oneof(
+          fc.domain(),
+          fc.ipV4(),
+          fc.ipV6(),
+          fc.tuple(fc.ipV6(), zone).map(([address, id]) => address + id)
+        ),
+        fc.constantFrom('', '.', ' '),
+        fc.boolean(),
+        fc.constantFrom('', '', ':', ':x', ':123456', ':-1', ': 80', ':80:81', ':0x50', '/', ' x'),
+        optionalPort,
+        fc.constantFrom('', ' ', '\t')
+      )
+      .map(
+        ([host, dot, brackets, junk, digits, blank]) =>
+          blank + (brackets ? `[${host}]` : host + dot) + (junk || digits) + blank
+      );
+    const settings = fuzz(2000);
+    fc.assert(
+      fc.property(fc.oneof(wrapped, header), (text) => {
+        const host = hostOf(text);
+        if (host === undefined) return;
+        const written = text.trim().toLowerCase();
+        // hostOf takes one trailing dot off after the brackets, so a zone id that ended in a dot
+        // (`[::1%e.]`) comes back without it.
+        const forms =
+          isIP(host) === 6
+            ? [`[${host}]`, ...(host.includes('%') ? [`[${host}.]`] : [])]
+            : [host, `${host}.`];
+        const matched = forms.find(
+          (form) => written.startsWith(form) && /^(?::\d{1,5})?$/.test(written.slice(form.length))
+        );
+        expect(matched, `${JSON.stringify(text)} read as ${host}`).toBeDefined();
+        seen.add(matched!.startsWith('[') ? 'bracketed' : 'plain');
+      }),
+      settings
+    );
+    if (settings.numRuns >= 2000) expect([...seen].sort()).toEqual(['bracketed', 'plain']);
+  });
+
   it('never allows a name that is not listed', () => {
     fc.assert(
       fc.property(

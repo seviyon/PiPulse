@@ -120,6 +120,54 @@ describe('PEM parsing of generated and damaged input', () => {
     );
   });
 
+  it('reads a valid file back as the blocks written, whatever the line ends', () => {
+    const lines = fc.array(bodyLine, { minLength: 1, maxLength: 3 });
+    const written = fc.record({
+      blocks: fc.array(fc.tuple(label, lines), { minLength: 1, maxLength: MAX_PEM_BLOCKS }),
+      eol: fc.constantFrom('\n', '\r\n'),
+      blank: fc.constantFrom('', ' ', '\t', '  '),
+      gap: fc.constantFrom('', '\n', '\r\n\r\n', ' \n'),
+      final: fc.boolean()
+    });
+    fc.assert(
+      fc.property(written, ({ blocks, eol, blank, gap, final }) => {
+        const text =
+          blocks
+            .map(([l, body]) =>
+              [`-----BEGIN ${l}-----`, ...body, `-----END ${l}-----`]
+                .map((line) => line + blank)
+                .join(eol)
+            )
+            .join(eol + gap) + (final ? eol : '');
+        const expected = blocks.map(([l, body]) => ({
+          label: l,
+          pem: `-----BEGIN ${l}-----\n${body.join('\n')}\n-----END ${l}-----\n`
+        }));
+        for (const skipText of [false, true]) {
+          expect(parsePemBlocks(text, 'x', { skipText })).toEqual(expected);
+        }
+      }),
+      fuzz(300)
+    );
+  });
+
+  it('refuses a block whose END label differs from its BEGIN label', () => {
+    fc.assert(
+      fc.property(
+        fc.tuple(label, label).filter(([begin, end]) => begin !== end),
+        fc.array(bodyLine, { minLength: 1, maxLength: 3 }),
+        ([begin, end], lines) => {
+          const text = `-----BEGIN ${begin}-----\n${lines.join('\n')}\n-----END ${end}-----\n`;
+          for (const skipText of [false, true]) {
+            expect(() => parsePemBlocks(text, 'x', { skipText })).toThrow(PemError);
+          }
+          for (const parse of parsers) onlyPemError(parse, text);
+        }
+      ),
+      fuzz(100)
+    );
+  });
+
   it('refuses more than 64 KiB', () => {
     // The padded certificates would parse if it weren't for their size, and the one padded
     // with ideographic spaces (3 bytes each) is over the limit in bytes only, not in
@@ -149,7 +197,7 @@ describe('PEM parsing of generated and damaged input', () => {
   });
 
   it.each([
-    ['a byte-order mark', '﻿' + certificate],
+    ['a byte-order mark', '\uFEFF' + certificate],
     ['bare CR line ends', certificate.replaceAll('\n', '\r')]
   ])('reads a file with %s as the clean file, or refuses it', (_name, text) => {
     for (const skipText of [false, true]) {

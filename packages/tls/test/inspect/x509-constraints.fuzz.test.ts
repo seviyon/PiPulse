@@ -63,6 +63,27 @@ const subtreeEntries = entries(8, 32);
 const nameEntries = entries(4, 16);
 const constraints = fc.tuple(subtreeEntries, subtreeEntries);
 
+const nonEmptyConstraints = constraints.filter(([p, x]) => p.length + x.length > 0);
+/** The groups of a nameConstraints value, each with its subtrees and the name inside each. */
+const groupsOf = (permitted: Entry[], excluded: Entry[]) =>
+  [
+    [0xa0, permitted],
+    [0xa1, excluded]
+  ].flatMap(([tag, list]) =>
+    (list as Entry[]).length === 0
+      ? []
+      : [
+          {
+            tag: tag as number,
+            names: (list as Entry[]).map(generalName),
+            subtrees: (list as Entry[]).map((e) => der(0x30, generalName(e)))
+          }
+        ]
+  );
+/** A certificate whose nameConstraints value holds exactly these (possibly broken) group bytes. */
+const certWith = (groups: Buffer[]): X509Certificate =>
+  withParts(extension(NAME_CONSTRAINTS, der(0x30, ...groups)));
+
 const basicExtension = extension(BASIC, der(0x30, der(0x02, Buffer.from([1]))));
 const sanExtension = (list: Entry[]) => extension(SAN, der(0x30, ...list.map(generalName)));
 const constraintCert = fc
@@ -244,8 +265,9 @@ describe('the certificate constraint reader on generated and damaged input', () 
     );
   });
 
-  it('reads a truncated certificate as unreadable', () => {
-    // One certificate per length form: short, one length byte and two.
+  it('reads a certificate cut short anywhere as unreadable', () => {
+    // Only the outer certificate length is wrong here, so this reaches no inner check: the
+    // cuts inside the extension, with correct outer lengths, are in the next tests.
     const dns = (count: number): Entry[] =>
       Array.from({ length: count }, (_, i) => ({ dns: `host-${i}.example.test` }));
     for (const count of [1, 4, 20]) {
@@ -258,6 +280,149 @@ describe('the certificate constraint reader on generated and damaged input', () 
         expect(nameConstraints(asCert(raw.subarray(0, end))), `${end} bytes`).toBe('unreadable');
       }
     }
+  });
+
+  it('reads a cut inside the extension as unreadable unless it falls on a boundary', () => {
+    const upTo = (parts: Buffer[]) => {
+      const ends = new Set([0]);
+      let total = 0;
+      for (const part of parts) ends.add((total += part.length));
+      return ends;
+    };
+    const read = (groups: Buffer[]) => nameConstraints(certWith(groups));
+    fc.assert(
+      fc.property(nonEmptyConstraints, ([permitted, excluded]) => {
+        const groups = groupsOf(permitted, excluded);
+        const whole = Buffer.concat(groups.map((g) => der(g.tag, ...g.subtrees)));
+        // Cut between and inside the groups, under a value whose length is right.
+        const groupEnds = upTo(groups.map((g) => der(g.tag, ...g.subtrees)));
+        for (let k = 0; k <= whole.length; k++) {
+          const result = nameConstraints(certWith([whole.subarray(0, k)]));
+          expect(typeof result, `value cut at ${k}`).toBe(groupEnds.has(k) ? 'object' : 'string');
+          if (typeof result === 'string') expect(result).toBe('unreadable');
+        }
+        // Cut inside one group's list of subtrees, under a group whose length is right.
+        groups.forEach((group, which) => {
+          const content = Buffer.concat(group.subtrees);
+          const subtreeEnds = upTo(group.subtrees);
+          for (let k = 0; k <= content.length; k++) {
+            const cut = groups.map((g, i) =>
+              i === which ? der(g.tag, content.subarray(0, k)) : der(g.tag, ...g.subtrees)
+            );
+            const result = read(cut);
+            expect(typeof result, `group ${which} cut at ${k}`).toBe(
+              subtreeEnds.has(k) ? 'object' : 'string'
+            );
+            if (typeof result === 'string') expect(result).toBe('unreadable');
+          }
+          // Cut inside one subtree's name, under a subtree whose length is right.
+          group.names.forEach((name, at) => {
+            for (let k = 0; k < name.length; k++) {
+              const subtrees = group.subtrees.map((t, i) =>
+                i === at ? der(0x30, name.subarray(0, k)) : t
+              );
+              const cut = groups.map((g, i) =>
+                i === which ? der(g.tag, ...subtrees) : der(g.tag, ...g.subtrees)
+              );
+              expect(read(cut), `group ${which} subtree ${at} name cut at ${k}`).toBe('unreadable');
+            }
+          });
+        });
+      }),
+      fuzz(60)
+    );
+  });
+
+  it('reads a group with a tag that is not permitted or excluded as unreadable', () => {
+    const tag = fc.integer({ min: 0, max: 255 }).filter((t) => t !== 0xa0 && t !== 0xa1);
+    fc.assert(
+      fc.property(
+        constraints,
+        tag,
+        fc.uint8Array({ maxLength: 20 }),
+        fc.nat(),
+        ([permitted, excluded], odd, content, n) => {
+          const groups = groupsOf(permitted, excluded).map((g) => der(g.tag, ...g.subtrees));
+          groups.splice(n % (groups.length + 1), 0, der(odd, Buffer.from(content)));
+          expect(nameConstraints(certWith(groups))).toBe('unreadable');
+        }
+      ),
+      fuzz(200)
+    );
+  });
+
+  it('reads a subtree with a minimum or maximum as unreadable', () => {
+    const extra = fc.constantFrom(
+      [der(0x80, Buffer.from([0]))],
+      [der(0x81, Buffer.from([0]))],
+      [der(0x80, Buffer.from([0])), der(0x81, Buffer.from([5]))]
+    );
+    fc.assert(
+      fc.property(
+        nonEmptyConstraints,
+        extra,
+        fc.nat(),
+        fc.nat(),
+        ([permitted, excluded], parts, which, at) => {
+          const groups = groupsOf(permitted, excluded);
+          const group = groups[which % groups.length]!;
+          const names = [...group.names];
+          const subtrees = names.map((name) => der(0x30, name));
+          const victim = at % subtrees.length;
+          subtrees[victim] = der(0x30, names[victim]!, ...parts);
+          const all = groups.map((g) =>
+            g === group ? der(g.tag, ...subtrees) : der(g.tag, ...g.subtrees)
+          );
+          expect(nameConstraints(certWith(all))).toBe('unreadable');
+        }
+      ),
+      fuzz(200)
+    );
+  });
+
+  it('reads an IP subtree whose length is not 8 or 32 as unreadable', () => {
+    const length = fc.integer({ min: 0, max: 40 }).filter((n) => n !== 8 && n !== 32);
+    fc.assert(
+      fc.property(length, fc.constantFrom(0xa0, 0xa1), (n, tag) => {
+        const bad = der(0x30, der(0x87, Buffer.alloc(n, 0xff)));
+        expect(nameConstraints(certWith([der(tag, bad)]))).toBe('unreadable');
+      }),
+      fuzz(100)
+    );
+  });
+
+  it('reads a length written as BER, not DER, as unreadable', () => {
+    // Indefinite (0x80) and long forms of more than four length bytes. OpenSSL may take them.
+    const form = (length: number, kind: string): Buffer =>
+      kind === 'indefinite'
+        ? Buffer.from([0x80])
+        : Buffer.from([
+            0x80 + Number(kind),
+            ...Array(Number(kind) - 2).fill(0),
+            length >> 8,
+            length & 0xff
+          ]);
+    fc.assert(
+      fc.property(
+        constraints,
+        fc.constantFrom('indefinite', '5', '6', '8'),
+        fc.boolean(),
+        fc.boolean(),
+        ([permitted, excluded], kind, empty, last) => {
+          const group = (tag: number, body: Buffer) =>
+            Buffer.concat([Buffer.from([tag]), form(body.length, kind), body]);
+          const body = empty
+            ? Buffer.alloc(0)
+            : der(0x30, der(0x82, Buffer.from('a.example.test')));
+          const real = groupsOf(permitted, excluded).map((g) => der(g.tag, ...g.subtrees));
+          const odd = group(0xa0, body);
+          expect(nameConstraints(certWith(last ? [...real, odd] : [odd, ...real]))).toBe(
+            'unreadable'
+          );
+        }
+      ),
+      fuzz(200)
+    );
   });
 
   it('reads a constraint extension listed twice as unreadable', () => {
