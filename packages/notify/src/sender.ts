@@ -438,7 +438,7 @@ export function startNotifications(
         }
         running = drain();
       },
-      done: () => running
+      done: async () => running
     };
   });
 

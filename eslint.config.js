@@ -31,6 +31,24 @@ export default tseslint.config(
     }
   },
   {
+    // A small type-aware guard, on shipped code only (tests are not in the packages' tsconfig).
+    // It catches a promise nobody waits for or handles, an await on a non-promise, and a throw of a non-Error.
+    files: ['packages/*/src/**/*.{ts,tsx}'],
+    languageOptions: {
+      parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname }
+    },
+    rules: {
+      '@typescript-eslint/no-floating-promises': 'error',
+      '@typescript-eslint/await-thenable': 'error',
+      '@typescript-eslint/only-throw-error': 'error',
+      // Event handlers and effects may be async; every other use of a promise as a void callback is checked.
+      '@typescript-eslint/no-misused-promises': [
+        'error',
+        { checksVoidReturn: { attributes: false } }
+      ]
+    }
+  },
+  {
     rules: {
       '@typescript-eslint/no-unused-vars': [
         'warn',
