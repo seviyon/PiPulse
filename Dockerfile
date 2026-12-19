@@ -1,5 +1,5 @@
 # Build once on the build machine's CPU: the output is plain JavaScript.
-FROM --platform=$BUILDPLATFORM node:24-bookworm-slim@sha256:b8ef318092bacd1c39b6c63bd42e4b517f26858d5103f88c9f91bd05a5c7745a AS build
+FROM --platform=$BUILDPLATFORM node:24-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202 AS build
 WORKDIR /src
 COPY package.json package-lock.json tsconfig.base.json ./
 COPY packages ./packages
@@ -11,7 +11,7 @@ RUN mkdir /app && cp package.json package-lock.json /app/ \
  && cd /app && npm ci --omit=dev --ignore-scripts --no-audit --no-fund && find node_modules -type d -empty -delete \
  && printf '{"version":"%s"}\n' "$VERSION" > /app/version.json
 
-FROM node:24-bookworm-slim@sha256:b8ef318092bacd1c39b6c63bd42e4b517f26858d5103f88c9f91bd05a5c7745a
+FROM node:24-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202
 # upgrade: Debian's security fixes (the Node image is rebuilt on its own schedule and can lag
 # behind them, as perl-base did), so each release ships the fixes available on its build day.
 # npm, npx and corepack are removed: nothing in the image runs them, and npm's own bundled
