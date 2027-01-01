@@ -8,7 +8,6 @@ import type {
   Sample,
   Series,
   SettingsBody,
-  UpdatesView,
   WebhookStatus
 } from './types.js';
 
@@ -235,43 +234,6 @@ export const isPreview: Guard<Preview> = shape({
   deletions: levels(shape({ deletesRows: num, from: nullable(num), to: nullable(num) })),
   estimatedBytes: num
 }) as Guard<Preview>;
-
-export const isUpdatesView: Guard<UpdatesView> = (value): value is UpdatesView => {
-  if (!isRec(value)) return false;
-  switch (value['state']) {
-    case 'unsupported':
-      return oneOf('container', 'no-apt')(value['reason']);
-    case 'pending':
-      return true;
-    case 'failed':
-      return num(value['checkedAt']) && str(value['problem']);
-    case 'ok':
-      return shape({
-        checkedAt: num,
-        listsRefreshedAt: nullable(num),
-        pipulse: shape({
-          source: oneOf('apt', 'other'),
-          installed: nullable(str),
-          candidate: nullable(str),
-          available: bool
-        }),
-        os: shape({
-          total: num,
-          packages: arrayOf(shape({ name: str, from: str, to: str })),
-          keptBack: strings
-        }),
-        reach: shape({
-          state: oneOf('ok', 'partial', 'failed', 'no-sources'),
-          attemptedAt: nullable(num),
-          succeededAt: nullable(num),
-          reached: num,
-          total: num
-        })
-      })(value);
-    default:
-      return false;
-  }
-};
 
 export const isSession = shape({
   editable: bool,

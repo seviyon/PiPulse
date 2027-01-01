@@ -1,8 +1,32 @@
-# Docker
+# Install
 
-Run PiPulse in Docker on a 64-bit host. For a native install see [Install](install.md); for the certificate see [HTTPS](https.md).
+PiPulse runs in Docker only, on a 64-bit host (`arm64` or `amd64`): a Pi 3/4/5 on a 64-bit OS, or a PC. There is no apt package, `.deb` or tarball. For the certificate see [HTTPS](https.md).
 
-**Docker** (64-bit hosts: a Pi 3/4/5 on 64-bit Pi OS, or a PC): download [`compose.yaml`](../compose.yaml), put your settings in `pipulse.env` and any files in `config/` next to it, then `docker compose up -d`. It runs three services. `pipulse-tls-init` is a one-shot that sets the owners and modes of two volumes (the only service with a capability, `CHOWN`). `pipulse-tls` is a sidecar that holds the CA key in its own `tls-ca` volume, makes the certificate and renews it every 6 hours. `pipulse` is the server: read-only, no capabilities, and it mounts only the certificate (`/tls`, read-only) and never the CA key. The server waits for the sidecar to be ready, but a failed renewal does not keep it from starting: that shows in `docker compose logs pipulse-tls`, `pipulse tls status` and `/api/health`. To use your own certificate instead, put the files in `config/` (the server sees them at `/etc/pipulse`), set `PIPULSE_TLS_CERT`, `PIPULSE_TLS_KEY` and, for a private CA, `PIPULSE_TLS_CA` in `pipulse.env`, and make the key readable by the container's `pipulse` user only: `sudo chown 999:999 config/<key> && sudo chmod 600 config/<key>` (a key readable by everyone is refused). No CA is made then, and the sidecar just stays idle.
+```bash
+curl -fsSLO https://github.com/seviyon/PiPulse/releases/latest/download/compose.yaml
+mkdir -p config
+docker compose up -d
+docker compose logs pipulse-tls     # the CA fingerprint to check before you trust it
+```
+
+Then open `https://<host>:8889/`. To upgrade, download the new `compose.yaml` and run `docker compose up -d` again; data and certificates stay in their volumes. `docker compose down` removes the containers and keeps the data; `down --volumes` deletes it, CA included.
+
+**Settings** go in `pipulse.env` next to `compose.yaml` ([every variable](../packaging/pipulse.env)); files they point at (password hash, rules, notify file, CA certificate) go in `config/`, which the server sees read-only at `/etc/pipulse`. After a change: `docker compose up -d`.
+
+**Admin password** (without one the dashboard is read-only):
+
+```bash
+read -rs -p 'New PiPulse password: ' P; echo
+printf '%s\n%s\n' "$P" "$P" | docker compose exec -T pipulse pipulse hash-password > config/admin.hash
+unset P
+sudo chown 999:999 config/admin.hash && sudo chmod 600 config/admin.hash
+echo 'PIPULSE_ADMIN_PASSWORD_HASH_FILE=/etc/pipulse/admin.hash' >> pipulse.env
+docker compose up -d --force-recreate pipulse
+```
+
+## How the compose file works
+
+It runs three services. `pipulse-tls-init` is a one-shot that sets the owners and modes of two volumes (the only service with a capability, `CHOWN`). `pipulse-tls` is a sidecar that holds the CA key in its own `tls-ca` volume, makes the certificate and renews it every 6 hours. `pipulse` is the server: read-only, no capabilities, and it mounts only the certificate (`/tls`, read-only) and never the CA key. The server waits for the sidecar to be ready, but a failed renewal does not keep it from starting: that shows in `docker compose logs pipulse-tls`, `pipulse tls status` and `/api/health`. To use your own certificate instead, put the files in `config/` (the server sees them at `/etc/pipulse`), set `PIPULSE_TLS_CERT`, `PIPULSE_TLS_KEY` and, for a private CA, `PIPULSE_TLS_CA` in `pipulse.env`, and make the key readable by the container's `pipulse` user only: `sudo chown 999:999 config/<key> && sudo chmod 600 config/<key>` (a key readable by everyone is refused). No CA is made then, and the sidecar just stays idle.
 
 - **The fingerprint:** `docker compose logs pipulse-tls` prints the CA fingerprint and what it covers on every start. Check it before you trust the CA, then `docker compose exec pipulse pipulse tls export-ca`.
 - **Cover an IP range:** `docker compose run --rm pipulse-tls pipulse tls new-ca --subnet 192.168.1.0/24 --yes` (a container can't ask your terminal for confirmation, so `--yes` is the consent; the same consequence text applies), then `docker compose restart pipulse`. A fresh volume covers names only; `PIPULSE_TLS_SUBNETS` in `pipulse.env` sets ranges for the first start.

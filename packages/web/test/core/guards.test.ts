@@ -13,7 +13,6 @@ import {
   isSession,
   isSettingsBody,
   isTlsConfig,
-  isUpdatesView,
   isWebhooks,
   type Guard
 } from '../../src/core/guards.js';
@@ -147,7 +146,6 @@ describe('what is not an object is never accepted', () => {
     ['isSettingsBody', isSettingsBody],
     ['isPreview', isPreview],
     ['isRuleList', isRuleList],
-    ['isUpdatesView', isUpdatesView],
     ['isSession', isSession],
     ['isLiveMessage', isLiveMessage],
     ['isAboutConfig', isAboutConfig],
@@ -266,7 +264,7 @@ describe('Sample, Alert, Series', () => {
   });
 });
 
-describe('rules, settings, preview, updates, session, webhooks', () => {
+describe('rules, settings, preview, session, webhooks', () => {
   it('the rules list', () => {
     const entry = {
       id: 'cpu_busy',
@@ -342,45 +340,6 @@ describe('rules, settings, preview, updates, session, webhooks', () => {
     const badPreview = clone(preview) as Doc;
     badPreview['deletions']['1d'].deletesRows = 'many';
     expect(isPreview(badPreview)).toBe(false);
-  });
-
-  it('every state of the updates view', () => {
-    const ok = {
-      state: 'ok',
-      checkedAt: 1,
-      listsRefreshedAt: null,
-      pipulse: { source: 'apt', installed: '1', candidate: null, available: false },
-      os: { total: 1, packages: [{ name: 'a', from: '1', to: '2' }], keptBack: ['b'] },
-      reach: { state: 'partial', attemptedAt: 5, succeededAt: null, reached: 1, total: 2 }
-    };
-    expect(isUpdatesView(ok)).toBe(true);
-    expect(isUpdatesView({ state: 'pending' })).toBe(true);
-    expect(isUpdatesView({ state: 'unsupported', reason: 'container' })).toBe(true);
-    expect(isUpdatesView({ state: 'unsupported', reason: 'no-apt' })).toBe(true);
-    expect(isUpdatesView({ state: 'failed', checkedAt: 1, problem: 'x' })).toBe(true);
-    expect(isUpdatesView({ state: 'unsupported', reason: 'other' })).toBe(false);
-    expect(isUpdatesView({ state: 'failed', checkedAt: 1 })).toBe(false);
-    expect(isUpdatesView({ state: 'failed', problem: 'x' })).toBe(false);
-    expect(isUpdatesView({ state: 'done' })).toBe(false);
-    expect(isUpdatesView({ state: 'ok' })).toBe(false);
-    expectGuard(isUpdatesView, ok, ok);
-    for (const reach of [
-      undefined,
-      {},
-      { state: 'weird', attemptedAt: 1, succeededAt: 1, reached: 1, total: 1 },
-      { state: 'ok', attemptedAt: 'x', succeededAt: 1, reached: 1, total: 1 },
-      { state: 'ok', attemptedAt: 1, succeededAt: 'x', reached: 1, total: 1 },
-      { state: 'ok', attemptedAt: 1, succeededAt: 1, reached: '1', total: 1 },
-      { state: 'ok', attemptedAt: 1, succeededAt: 1, reached: 1, total: '1' }
-    ]) {
-      expect(isUpdatesView({ ...ok, reach })).toBe(false);
-    }
-    for (const state of ['ok', 'partial', 'failed', 'no-sources']) {
-      expect(isUpdatesView({ ...ok, reach: { ...ok.reach, state } })).toBe(true);
-    }
-    const nested = clone(ok) as Doc;
-    nested['os'].packages = [{ name: 'a' }];
-    expect(isUpdatesView(nested)).toBe(false);
   });
 
   it('the session', () => {
@@ -602,26 +561,7 @@ describe('every member of every enum is accepted, and every nested field is chec
     expect(isRuleList(entry({ problem: 5 }))).toBe(false);
   });
 
-  it('the updates view and the webhook list', () => {
-    const ok = (source: string) => ({
-      state: 'ok',
-      checkedAt: 1,
-      listsRefreshedAt: 2,
-      pipulse: { source, installed: null, candidate: '1', available: true },
-      os: { total: 0, packages: [], keptBack: [] },
-      reach: { state: 'ok', attemptedAt: null, succeededAt: null, reached: 0, total: 0 }
-    });
-    for (const source of ['apt', 'other']) expect(isUpdatesView(ok(source))).toBe(true);
-    expect(isUpdatesView(ok('bogus'))).toBe(false);
-    for (const pipulse of [
-      {},
-      { source: 'apt', installed: 1, candidate: null, available: true },
-      { source: 'apt', installed: null, candidate: 1, available: true },
-      { source: 'apt', installed: null, candidate: null, available: 'yes' }
-    ]) {
-      expect(isUpdatesView({ ...ok('apt'), pipulse })).toBe(false);
-    }
-
+  it('the webhook list', () => {
     const hook = { ...webhook };
     for (const method of ['POST', 'PUT']) expect(isWebhooks([{ ...hook, method }])).toBe(true);
     for (const events of [['raised'], ['cleared'], ['raised', 'cleared'], []]) {

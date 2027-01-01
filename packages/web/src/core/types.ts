@@ -203,39 +203,6 @@ export type TlsView =
       metadataProblems?: { file: 'ca-meta.json' | 'renew-status.json'; message: string }[];
     };
 
-/** Whether apt's repositories answered (`packages/api/src/apt-reach.ts`); counts only, never names. */
-export interface UpdatesReach {
-  state: 'ok' | 'partial' | 'failed' | 'no-sources';
-  attemptedAt: number | null;
-  /** The last attempt that reached every repository since the server started. */
-  succeededAt: number | null;
-  reached: number;
-  total: number;
-}
-
-/** GET /api/updates: what `apt-get upgrade` would do (see packages/api/src/updates.ts). */
-export type UpdatesView =
-  | { state: 'unsupported'; reason: 'container' | 'no-apt' }
-  | { state: 'pending' }
-  | { state: 'failed'; checkedAt: number; problem: string }
-  | {
-      state: 'ok';
-      checkedAt: number;
-      listsRefreshedAt: number | null;
-      pipulse: {
-        source: 'apt' | 'other';
-        installed: string | null;
-        candidate: string | null;
-        available: boolean;
-      };
-      os: {
-        total: number;
-        packages: { name: string; from: string; to: string }[];
-        keptBack: string[];
-      };
-      reach: UpdatesReach;
-    };
-
 export interface LevelSetting {
   text: string;
   ms: number | null;

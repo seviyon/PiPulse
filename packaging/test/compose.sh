@@ -18,7 +18,7 @@ printf 'PIPULSE_PORT=18891\n' > "$work/pipulse.env"
 sed -e "s#ghcr.io/seviyon/pipulse:[^ ]*#$image#" -e "s#/run/systemd/timesync#$work/timesync#" -e "s#- /etc/hostname:#- $work/hostname:#" \
   -e '/\/boot\/firmware/d' -e '/os-release/d' -e '/device-tree/d' "$repo/compose.yaml" > "$work/compose.yaml"
 dc() { docker compose -p pipulse-test -f "$work/compose.yaml" "$@"; }
-trap 'dc down -v >/dev/null 2>&1 || true; rm -rf "$work"' EXIT
+trap 'dc down -v >/dev/null 2>&1 || true; docker volume rm pipulse-test_pipulse-data >/dev/null 2>&1 || true; rm -rf "$work"' EXIT
 
 dc up -d >/dev/null 2>&1
 healthy() { [ "$(docker inspect -f '{{.State.Health.Status}}' "$(dc ps -q "$1")" 2>/dev/null)" = healthy ]; }

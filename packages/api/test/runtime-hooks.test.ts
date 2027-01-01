@@ -34,10 +34,6 @@ vi.mock('@pipulse/notify', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@pipulse/notify')>();
   return { ...actual, startNotifications: vi.fn(actual.startNotifications) };
 });
-vi.mock('../src/updates.js', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../src/updates.js')>();
-  return { ...actual, createUpdates: vi.fn(actual.createUpdates) };
-});
 vi.mock('../src/app.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../src/app.js')>();
   return { ...actual, buildServer: vi.fn(actual.buildServer) };
@@ -69,9 +65,7 @@ const { startAlerts, createRuleSource } = await import('@pipulse/alerts');
 const { createHealth } = await import('../src/health.js');
 const { readGeneratedExtras } = await import('../src/tls-status.js');
 const { processIdentity } = await import('@pipulse/tls');
-const realUpdates = await vi.importActual<typeof import('../src/updates.js')>('../src/updates.js');
 const { startNotifications } = await import('@pipulse/notify');
-const { createUpdates } = await import('../src/updates.js');
 const { buildServer } = await import('../src/app.js');
 const { startCertificateReloader, createRuntimeStatus, loadServingCertificate } =
   await import('../src/tls-runtime.js');
@@ -443,12 +437,6 @@ describe('the callbacks it wires between the parts', () => {
     expect(options.settings?.rawAtLeast()).toMatchObject({ ms: expect.any(Number) });
   });
 
-  it('prints a failed updates check on one line', async () => {
-    await start();
-    lastCall(createUpdates)[0].onError?.(new Error('first line\nsecond line'));
-    expect(error).toHaveBeenCalledWith('updates check failed: first line');
-  });
-
   it("shows a generated certificate's extras in the TLS view", async () => {
     await start({}, (config) => ({
       ...config,
@@ -630,17 +618,6 @@ describe('the callbacks, called with what they receive', () => {
     expect(lastCall(startAlerts)[1].context?.()).toMatchObject({
       certificate: { notAfter: expect.any(Number), clockSynced: true }
     });
-  });
-
-  it('starts the updates check once it listens', async () => {
-    const started: Array<ReturnType<typeof vi.spyOn>> = [];
-    vi.mocked(createUpdates).mockImplementationOnce((options) => {
-      const updates = realUpdates.createUpdates(options);
-      started.push(vi.spyOn(updates, 'start').mockImplementation(() => {}));
-      return updates;
-    });
-    await start();
-    expect(started[0]).toHaveBeenCalledTimes(1);
   });
 });
 

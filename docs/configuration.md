@@ -1,6 +1,6 @@
 # Configuration
 
-Settings are environment variables. An installed PiPulse reads them from `/etc/pipulse/pipulse.env`; when you run it from a build, set them in the shell.
+Settings are environment variables. In Docker they go in `pipulse.env` next to `compose.yaml` (see [Install](docker.md)); when you run it from a build, set them in the shell.
 
 | Variable                           | Default             | Purpose                                                                                                                                                                                                  |
 | ---------------------------------- | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -39,10 +39,10 @@ Only the scrypt hash is stored; to change the password, make a new file and rest
 
 The Settings page shows each retention level, where its value comes from (default, saved, or locked by a `PIPULSE_RETENTION_*` variable), how much is stored, and the database and disk size. **Review changes** shows what a shorter retention will delete and an estimated database size; deleting anything needs an explicit tick before **Save**. Changes apply within a minute, no restart.
 
-Set `PIPULSE_PROTECT_READS=true` to require sign-in for everything, including the live feed. Independently of that, once a password is set the **Updates** tab and `GET /api/updates` (which package updates are waiting on this machine) need a session: signed out, the tab says to sign in. Without a password there is no way to sign in, so it stays readable like everything else.
+Set `PIPULSE_PROTECT_READS=true` to require sign-in for everything, including the live feed.
 
 The table sizes on the Settings page are counted at most every 15 seconds, so a number there can be that old.
 
 Over plain HTTP the password crosses the network once at sign-in, so turn on [HTTPS](https.md) or keep it on your LAN; a TLS reverse proxy in front is also possible (see [PLAN.md](PLAN.md), "Future: behind a reverse proxy").
 
-Configuration is environment variables for now (see the table under [Develop](development.md); an installed PiPulse reads them from `/etc/pipulse/pipulse.env`, see [Install](install.md)), plus the alert rules file described under [Alerts](alerts.md) and the webhooks file described under [Notifications](alerts.md#notifications). Retention is editable on the Settings page (see [Sign-in and settings](configuration.md#sign-in-and-settings)); alert rules are editable on the Alerts page (see [Alerts](alerts.md)), signed in. Plugin selection and poll intervals are fixed in code.
+Configuration is environment variables for now (see the table under [Develop](development.md); in Docker they go in `pipulse.env`, see [Install](docker.md)), plus the alert rules file described under [Alerts](alerts.md) and the webhooks file described under [Notifications](alerts.md#notifications). Retention is editable on the Settings page (see [Sign-in and settings](configuration.md#sign-in-and-settings)); alert rules are editable on the Alerts page (see [Alerts](alerts.md)), signed in. Plugin selection and poll intervals are fixed in code.

@@ -7,7 +7,6 @@ import { registerDashboard, registerLiveRoutes } from './live-routes.js';
 import { registerHealthRoutes } from './health-routes.js';
 import { registerMetricsRoutes } from './metrics-routes.js';
 import { registerNotifyRoutes } from './notify-routes.js';
-import { registerUpdatesRoutes } from './updates-routes.js';
 import { isAllowedHost } from './host.js';
 import { answerPlainHttp } from './plain-http.js';
 import { registerSettingsRoutes } from './settings-routes.js';
@@ -119,7 +118,6 @@ export function buildServer(db: PiPulseDb, options: ServerOptions = {}): Fastify
     publish: notices.publish
   });
   registerNotifyRoutes(app, options.notify);
-  registerUpdatesRoutes(app, options.updates);
 
   if (options.settings) registerSettingsRoutes(app, db, options.settings);
 

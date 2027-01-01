@@ -1,9 +1,9 @@
 name: Release
 
 # A PR merged into main with a release:patch|minor|major label (or a manual run
-# with a version) builds and publishes a release. The job that holds the apt
-# signing key never runs npm or any dependency's code: building and testing
-# happen in jobs without secrets or write access, and hand over only files.
+# with a version) publishes a release: the Docker image, and a GitHub Release with the
+# compose.yaml that runs it. The jobs that can write never run npm or any dependency's
+# code outside BuildKit: testing happens in a job without secrets or write access.
 
 on:
   # push to main, not pull_request or pull_request_target: GitHub's default policy for
@@ -44,9 +44,8 @@ jobs:
           SHA: ${{ github.sha }}
           REF: ${{ github.ref }}
         run: |
-          # A manual run takes any branch. publish is refused there by the release environment,
-          # but image would already have pushed under a release's tag. This stops a mistake, not
-          # someone with write access, who can change this file on their own branch.
+          # A manual run takes any branch. This stops a mistake, not someone with write
+          # access, who can change this file on their own branch.
           if [ "$REF" != refs/heads/main ]; then echo "releases run from main only, not $REF"; exit 1; fi
           if [ -n "$INPUT" ]; then v=$INPUT; else
             # Fetched on its own line: if the API call fails the step fails, instead of reading as "no release".
@@ -74,40 +73,15 @@ jobs:
         with:
           node-version: 22.x
           # No cache: what goes into a release is fetched fresh, not taken from earlier runs.
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq gpgv lintian >/dev/null
       - run: npm ci --ignore-scripts
       - name: Build and test
         env:
-          # The dashboard stamps itself with the release it ships in (the page warns when it
-          # no longer matches the server); build-tarball.sh refuses an unstamped one.
+          # The dashboard stamps itself with the release it ships in.
           PIPULSE_WEB_VERSION: ${{ needs.version.outputs.version }}
         run: npm test
-      - name: Tarball and .debs
-        env:
-          V: ${{ needs.version.outputs.version }}
-          PIPULSE_REQUIRE_WEB_VERSION: '1'
-        run: |
-          sh packaging/build-tarball.sh "$V" out
-          for arch in armhf arm64 amd64; do
-            sh packaging/build-deb.sh "$V" "$arch" "out/pipulse-$V.tar.gz" out
-            # The units ship in /lib/systemd/system: Debian 11 (Raspberry Pi OS "bullseye", the Pi 2's
-            # system) is not merged-/usr, so that is where its systemd reads them. lintian 2.129 (Ubuntu
-            # 26.04) flags that as aliased-location; the older lintian of the packaging job (Debian
-            # bookworm) does not know the tag and calls an override for it an error, so the tag is
-            # suppressed here, on the newer lintian, and not in the package.
-            lintian --fail-on error --suppress-tags aliased-location "out/pipulse_${V}_${arch}.deb"
-          done
-          sh packaging/stamp-installer.sh packaging/install.sh out/install.sh
-          # The shipped compose file runs this release's image (the repository copy follows :latest).
-          sh packaging/stamp-compose.sh compose.yaml out/compose.yaml "$V"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        with:
-          name: release
-          path: out/
-          if-no-files-found: error
 
   image:
-    # Builds inside BuildKit containers; can push to GHCR but holds no signing key.
+    # Builds inside BuildKit containers and pushes to GHCR.
     needs: [version, build]
     runs-on: ubuntu-26.04
     permissions:
@@ -140,16 +114,12 @@ jobs:
           tags: ghcr.io/seviyon/pipulse:${{ needs.version.outputs.version }}
 
   publish:
-    # The only job with the signing key. It runs no npm and no project code:
-    # it signs and publishes the files the build job made.
     needs: [version, build, image]
     runs-on: ubuntu-26.04
-    # Secrets live in this environment, limited to main: no other branch can read the key.
-    environment: release
-    # Only this job changes shared state (gh-pages, the tag, :latest), so only it queues. A
-    # workflow-wide lock made every push to main, released or not, compete for the one pending
-    # slot, and a run that releases could be replaced by one that does not. GitHub keeps one pending
-    # run per group: if two releases wait behind a third, the older one shows as cancelled; re-run it
+    # Only this job changes shared state (the tag, :latest), so only it queues. A workflow-wide
+    # lock made every push to main, released or not, compete for the one pending slot, and a run
+    # that releases could be replaced by one that does not. GitHub keeps one pending run per
+    # group: if two releases wait behind a third, the older one shows as cancelled; re-run it
     # with Run workflow and its version.
     concurrency:
       group: release
@@ -162,75 +132,22 @@ jobs:
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
+          persist-credentials: false
       - name: The version is still free
         # `version` picked it before a release ahead of this one in the queue finished.
         env:
           V: ${{ needs.version.outputs.version }}
         run: |
           if git rev-parse -q --verify "refs/tags/v$V" >/dev/null; then echo "v$V was released while this run waited; re-run it with the next version"; exit 1; fi
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
-        with:
-          name: release
-          path: out
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
-        with:
-          node-version: 22.x
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq apt-utils gpgv >/dev/null
-      - name: Check what the build produced against the commit
-        # The build job runs npm and the project's tooling; this step (no secrets) rebuilds from the
-        # checkout what does not need them and refuses to go on if anything differs. `npm ci` here
-        # uses --ignore-scripts and runs no dependency code. See packaging/verify-release.sh.
-        env:
-          V: ${{ needs.version.outputs.version }}
-        run: sh packaging/verify-release.sh "$V" out
-      - name: The apt repository's earlier packages
-        # From the published releases, each checked against its signed SHA256SUMS, never from the
-        # gh-pages branch: whatever lands in the repository here is signed below.
-        env:
-          GH_TOKEN: ${{ github.token }}
-          V: ${{ needs.version.outputs.version }}
-        run: sh packaging/previous-debs.sh "$V" previous 2
-      - name: Import the signing key
-        env:
-          APT_SIGNING_KEY: ${{ secrets.APT_SIGNING_KEY }}
-        run: |
-          printf '%s' "$APT_SIGNING_KEY" | gpg --batch --import
-          # The installer trusts packaging/apt-key.gpg, so the key that signs must be that one: a
-          # release signed by any other key would not verify for anybody who runs the installer.
-          gpg --export | gpg --show-keys --with-colons | awk -F: '/^fpr/ {print $10; exit}' > /tmp/signing-fpr
-          gpg --show-keys --with-colons packaging/apt-key.gpg | awk -F: '/^fpr/ {print $10; exit}' > /tmp/committed-fpr
-          cmp /tmp/signing-fpr /tmp/committed-fpr || { echo "the signing key is not the one in packaging/apt-key.gpg"; exit 1; }
-      - name: Apt repository
-        env:
-          V: ${{ needs.version.outputs.version }}
-          APT_SIGNING_PASSPHRASE: ${{ secrets.APT_SIGNING_PASSPHRASE }}
-        run: |
-          # Built from nothing each release: nothing already on gh-pages is read or carried over.
-          git worktree add --orphan -b pages-new pages
-          set -- out/pipulse_"$V"_*.deb
-          for deb in previous/*.deb; do [ ! -e "$deb" ] || set -- "$@" "$deb"; done
-          sh packaging/apt-publish.sh pages/apt 3 "$@"
-          touch pages/.nojekyll # serve the apt files as they are
-          # One fresh commit each release, force-pushed: git history would otherwise keep
-          # every .deb ever published (each carries Node), growing the branch without end.
-          cd pages
-          git add -A
-          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm "apt: pipulse $V"
-          git push --force origin HEAD:gh-pages
-      - name: Checksums
-        env:
-          APT_SIGNING_PASSPHRASE: ${{ secrets.APT_SIGNING_PASSPHRASE }}
-        run: |
-          cd out && sha256sum pipulse-*.tar.gz pipulse_*.deb install.sh compose.yaml > SHA256SUMS
-          printf '%s' "$APT_SIGNING_PASSPHRASE" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 -abs -o SHA256SUMS.asc SHA256SUMS
       - name: Tag and publish
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           V: ${{ needs.version.outputs.version }}
           SHA: ${{ github.sha }}
         run: |
-          gh release create "v$V" --target "$SHA" --title "PiPulse $V" --generate-notes \
-            out/pipulse-"$V".tar.gz out/pipulse_"$V"_*.deb out/install.sh out/compose.yaml out/SHA256SUMS out/SHA256SUMS.asc
+          # The shipped compose file runs this release's image (the repository copy follows :latest).
+          sh packaging/stamp-compose.sh compose.yaml "$RUNNER_TEMP/compose.yaml" "$V"
+          gh release create "v$V" --target "$SHA" --title "PiPulse $V" --generate-notes "$RUNNER_TEMP/compose.yaml"
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
         with:
           registry: ghcr.io
@@ -242,30 +159,17 @@ jobs:
         run: docker buildx imagetools create -t ghcr.io/seviyon/pipulse:latest "ghcr.io/seviyon/pipulse:$V"
 
   verify:
-    # What users get: install the new version from the apt repository, as the README says.
+    # What users get: the published image says it is this version, dashboard included.
     needs: [version, publish]
     runs-on: ubuntu-26.04
     steps:
-      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
-        with:
-          # Docker Hub: anonymous pulls share a per-address limit that the runners often exhaust.
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
-      - name: Install from the apt repository
+      - name: Run the published image
         env:
           V: ${{ needs.version.outputs.version }}
         run: |
-          # GitHub Pages publishes asynchronously: retry for up to 10 minutes.
-          for i in $(seq 1 20); do
-            curl -fsS "https://seviyon.github.io/PiPulse/apt/dists/stable/main/binary-amd64/Packages" 2>/dev/null | grep -q "^Version: $V$" && break
-            echo "waiting for GitHub Pages ($i/20)"; sleep 30
-          done
-          docker run --rm debian:bookworm-slim sh -c "
-            apt-get update -qq && apt-get install -y -qq curl ca-certificates >/dev/null &&
-            curl -fsSL https://seviyon.github.io/PiPulse/apt/pipulse.gpg -o /usr/share/keyrings/pipulse.gpg &&
-            echo 'deb [signed-by=/usr/share/keyrings/pipulse.gpg] https://seviyon.github.io/PiPulse/apt stable main' > /etc/apt/sources.list.d/pipulse.list &&
-            apt-get update -qq && apt-get install -y -qq pipulse >/dev/null &&
-            grep -q '\"$V\"' /opt/pipulse/app/version.json"
+          image="ghcr.io/seviyon/pipulse:$V"
+          docker run --rm "$image" pipulse version | grep -F "PiPulse $V,"
+          docker run --rm "$image" cat /opt/pipulse/app/packages/web/dist/web-version.txt | grep -Fx "$V"
 
   scan:
     # Skipped with publish when nothing was released. A finding turns this run red, but the
