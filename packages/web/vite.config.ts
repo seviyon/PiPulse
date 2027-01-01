@@ -21,6 +21,9 @@ export default defineConfig({
   // The release builds with PIPULSE_WEB_VERSION set, so the page knows which dashboard it is
   // (src/build.ts); without it (npm run dev, tests) it says `dev`.
   define: { __PIPULSE_WEB_VERSION__: JSON.stringify(webVersion) },
+  // Nothing is inlined: the Content-Security-Policy has font-src and img-src for files from this
+  // server, and a small font subset inlined as data: would be blocked.
+  build: { assetsInlineLimit: 0 },
   server: {
     port: 5173,
     // Host is left unchanged (no changeOrigin), so the dev page's Origin still

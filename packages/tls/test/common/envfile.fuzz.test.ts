@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { parseEnvFile } from '../../src/common/envfile.js';
 import { fuzz } from '../fuzz.js';
@@ -48,11 +48,11 @@ const lineText = fc.oneof(
 const document = fc.array(lineText, { maxLength: 12 }).map((lines) => lines.join('\n'));
 
 describe('the env file reader on generated input', () => {
-  it('never throws and yields only valid keys with string values', () => {
+  it('never throws and yields only valid keys with string values', async () => {
     const settings = fuzz(2000);
     let nonEmpty = 0;
     let quoted = 0;
-    fc.assert(
+    await fc.assert(
       fc.property(fc.oneof(document, fc.string({ unit: 'binary' })), (text) => {
         const values = parseEnvFile(text);
         expect(Object.getPrototypeOf(values)).toBe(Object.prototype);
@@ -73,7 +73,7 @@ describe('the env file reader on generated input', () => {
     }
   });
 
-  it('reads back KEY=VALUE lines, the last one winning, whatever the line ends', () => {
+  it('reads back KEY=VALUE lines, the last one winning, whatever the line ends', async () => {
     const key = fc.stringMatching(/^[A-Za-z_][A-Za-z0-9_]{0,12}$/).filter((k) => k !== '__proto__');
     const value = fc.stringMatching(/^[A-Za-z0-9/._:@-]{0,20}$/);
     const entry = fc.record({
@@ -83,7 +83,7 @@ describe('the env file reader on generated input', () => {
       before: fc.constantFrom('', ' ', '\t'),
       around: fc.constantFrom('', ' ')
     });
-    fc.assert(
+    await fc.assert(
       fc.property(
         fc.array(entry, { maxLength: 8 }),
         fc.constantFrom('\n', '\r\n'),
@@ -103,8 +103,8 @@ describe('the env file reader on generated input', () => {
     );
   });
 
-  it('skips comments and lines without a valid key', () => {
-    fc.assert(
+  it('skips comments and lines without a valid key', async () => {
+    await fc.assert(
       fc.property(
         fc.constantFrom('#', ';', '', '=x', '1A=x', 'A B=x', '-A=x', 'A-B=x', 'é=x', 'A'),
         fc.constantFrom('', ' ', '\t'),

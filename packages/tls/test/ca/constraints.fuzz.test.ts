@@ -1,5 +1,5 @@
 import { isIP } from 'node:net';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
   buildConstraints,
@@ -119,8 +119,8 @@ const anyAddressText = fc.oneof(
 // ---------------------------------------------------------------- addresses
 
 describe('parseAddress on generated and damaged text', () => {
-  it('throws nothing but ConstraintError', () => {
-    fc.assert(
+  it('throws nothing but ConstraintError', async () => {
+    await fc.assert(
       fc.property(anyAddressText, (text) => {
         attempt(() => parseAddress(text));
       }),
@@ -128,9 +128,9 @@ describe('parseAddress on generated and damaged text', () => {
     );
   });
 
-  it('gives 4 or 16 bytes that match the family, and formats to the same address', () => {
+  it('gives 4 or 16 bytes that match the family, and formats to the same address', async () => {
     let accepted = 0;
-    fc.assert(
+    await fc.assert(
       fc.property(anyAddressText, (text) => {
         const address = attempt(() => parseAddress(text));
         if (!address) return;
@@ -146,8 +146,8 @@ describe('parseAddress on generated and damaged text', () => {
     reaches(accepted, 100, 1500);
   });
 
-  it('reads dotted IPv4 exactly, with any outer whitespace and case', () => {
-    fc.assert(
+  it('reads dotted IPv4 exactly, with any outer whitespace and case', async () => {
+    await fc.assert(
       fc.property(bytes(4), space, space, (octets, before, after) => {
         const address = parseAddress(`${before}${octets.join('.')}${after}`);
         expect(address.family).toBe(4);
@@ -157,8 +157,8 @@ describe('parseAddress on generated and damaged text', () => {
     );
   });
 
-  it('refuses an IPv4 octet with a leading zero or above 255', () => {
-    fc.assert(
+  it('refuses an IPv4 octet with a leading zero or above 255', async () => {
+    await fc.assert(
       fc.property(
         v4Text,
         fc.integer({ min: 0, max: 3 }),
@@ -176,8 +176,8 @@ describe('parseAddress on generated and damaged text', () => {
     );
   });
 
-  it('reads every spelling of an IPv6 address to the same 16 bytes', () => {
-    fc.assert(
+  it('reads every spelling of an IPv6 address to the same 16 bytes', async () => {
+    await fc.assert(
       fc.property(v6Form, space, space, ({ values, text }, before, after) => {
         const address = parseAddress(`${before}${text}${after}`);
         expect(address.family).toBe(6);
@@ -188,8 +188,8 @@ describe('parseAddress on generated and damaged text', () => {
     );
   });
 
-  it('formats IPv6 as the longest zero run compressed, lower case, and reads it back', () => {
-    fc.assert(
+  it('formats IPv6 as the longest zero run compressed, lower case, and reads it back', async () => {
+    await fc.assert(
       fc.property(bytes(16), (list) => {
         const address: Address = { family: 6, bytes: Uint8Array.from(list) };
         const text = formatAddress(address);
@@ -201,8 +201,8 @@ describe('parseAddress on generated and damaged text', () => {
     );
   });
 
-  it('agrees with net.isIP where it accepts: isIP reads what it reads, in the same family', () => {
-    fc.assert(
+  it('agrees with net.isIP where it accepts: isIP reads what it reads, in the same family', async () => {
+    await fc.assert(
       fc.property(anyAddressText, (text) => {
         const address = attempt(() => parseAddress(text));
         if (address) expect(isIP(text.trim().toLowerCase())).toBe(address.family);
@@ -211,8 +211,8 @@ describe('parseAddress on generated and damaged text', () => {
     );
   });
 
-  it('refuses what its docs say it refuses: zone ids and dotted IPv6 tails', () => {
-    fc.assert(
+  it('refuses what its docs say it refuses: zone ids and dotted IPv6 tails', async () => {
+    await fc.assert(
       fc.property(v6Form, v4Text, fc.constantFrom('eth0', '1', 'lo'), ({ text }, v4, zone) => {
         expect(() => parseAddress(`${text}%${zone}`)).toThrow(ConstraintError);
         expect(() => parseAddress(`::ffff:${v4}`)).toThrow(ConstraintError);
@@ -270,8 +270,8 @@ const anySubnetText = fc.oneof(
 );
 
 describe('parseCidr and checkSubnet on generated and damaged text', () => {
-  it('throw nothing but ConstraintError', () => {
-    fc.assert(
+  it('throw nothing but ConstraintError', async () => {
+    await fc.assert(
       fc.property(anySubnetText, (text) => {
         attempt(() => parseCidr(text));
         attempt(() => checkSubnet(text));
@@ -280,8 +280,8 @@ describe('parseCidr and checkSubnet on generated and damaged text', () => {
     );
   });
 
-  it('read a network address back exactly and round-trip through their own text', () => {
-    fc.assert(
+  it('read a network address back exactly and round-trip through their own text', async () => {
+    await fc.assert(
       fc.property(subnetCase, space, space, ({ family, list, prefix }, before, after) => {
         const network = withBits(list, prefix, false);
         const expected = cidrOf(family, network, prefix);
@@ -295,9 +295,9 @@ describe('parseCidr and checkSubnet on generated and damaged text', () => {
     );
   });
 
-  it('refuse host bits and name the network to use; a /0 with any bit set is such a case', () => {
+  it('refuse host bits and name the network to use; a /0 with any bit set is such a case', async () => {
     let refused = 0;
-    fc.assert(
+    await fc.assert(
       fc.property(subnetCase, ({ family, list, prefix }) => {
         const dirty = withBits(list, prefix, true);
         const clean = withBits(list, prefix, false);
@@ -313,8 +313,8 @@ describe('parseCidr and checkSubnet on generated and damaged text', () => {
     reaches(refused, 300, 1000);
   });
 
-  it('refuse a prefix longer than the family allows, and a missing, signed or extra part', () => {
-    fc.assert(
+  it('refuse a prefix longer than the family allows, and a missing, signed or extra part', async () => {
+    await fc.assert(
       fc.property(v4Text, v6Form, fc.integer({ min: 129, max: 999 }), (v4, v6, long) => {
         expect(() => parseCidr(`${v4}/${33 + (long % 90)}`)).toThrow(ConstraintError);
         expect(() => parseCidr(`${v6.text}/${long}`)).toThrow(ConstraintError);
@@ -329,8 +329,8 @@ describe('parseCidr and checkSubnet on generated and damaged text', () => {
     );
   });
 
-  it('refuses a prefix that is not 1 to 3 plain digits, even on a network address', () => {
-    fc.assert(
+  it('refuses a prefix that is not 1 to 3 plain digits, even on a network address', async () => {
+    await fc.assert(
       fc.property(
         fc.constantFrom('+8', '-0', '1e1', '0x8', '8.0', ' 8', '', '1234', '٨'),
         fc.constantFrom('0.0.0.0', '::'),
@@ -344,8 +344,8 @@ describe('parseCidr and checkSubnet on generated and damaged text', () => {
     expect(parseCidr('0.0.0.0/008').text).toBe('0.0.0.0/8');
   });
 
-  it('writes a single zero group as 0 and only a run of two or more as "::"', () => {
-    fc.assert(
+  it('writes a single zero group as 0 and only a run of two or more as "::"', async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: 0, max: 7 }),
         fc.integer({ min: 1, max: 0xffff }),
@@ -361,9 +361,9 @@ describe('parseCidr and checkSubnet on generated and damaged text', () => {
     );
   });
 
-  it('checkSubnet refuses anything broader than /16 (IPv4) or /48 (IPv6), /0 included', () => {
+  it('checkSubnet refuses anything broader than /16 (IPv4) or /48 (IPv6), /0 included', async () => {
     let reached = 0;
-    fc.assert(
+    await fc.assert(
       fc.property(subnetCase, ({ family, list, prefix }) => {
         const min = family === 4 ? 16 : 48;
         const text = cidrOf(family, withBits(list, prefix, false), prefix).text;
@@ -387,9 +387,9 @@ describe('parseCidr and checkSubnet on generated and damaged text', () => {
     }
   });
 
-  it('checkSubnet accepts ordinary LAN subnets, and what it accepts contains its own network address', () => {
+  it('checkSubnet accepts ordinary LAN subnets, and what it accepts contains its own network address', async () => {
     let accepted = 0;
-    fc.assert(
+    await fc.assert(
       fc.property(
         fc.integer({ min: 16, max: 32 }),
         bytes(2),
@@ -414,8 +414,8 @@ describe('parseCidr and checkSubnet on generated and damaged text', () => {
     reaches(accepted, 0, 500);
   });
 
-  it('what checkSubnet accepts never touches loopback, link-local, multicast or mapped space', () => {
-    fc.assert(
+  it('what checkSubnet accepts never touches loopback, link-local, multicast or mapped space', async () => {
+    await fc.assert(
       fc.property(anySubnetText, (text) => {
         const cidr = attempt(() => checkSubnet(text));
         if (!cidr) return;
@@ -462,9 +462,9 @@ const anyName = fc.oneof(
 );
 
 describe('canonicalName on generated and damaged text', () => {
-  it('throws nothing but ConstraintError; what it returns is a lower-case ASCII name that is stable', () => {
+  it('throws nothing but ConstraintError; what it returns is a lower-case ASCII name that is stable', async () => {
     let accepted = 0;
-    fc.assert(
+    await fc.assert(
       fc.property(anyName, (raw) => {
         const name = attempt(() => canonicalName(raw));
         if (name === undefined) return;
@@ -493,8 +493,8 @@ const subnetsIn = fc.array(
 );
 
 describe('buildConstraints on generated and damaged operator text', () => {
-  it('throws nothing but ConstraintError', () => {
-    fc.assert(
+  it('throws nothing but ConstraintError', async () => {
+    await fc.assert(
       fc.property(
         hostnames,
         anyNames,
@@ -510,10 +510,10 @@ describe('buildConstraints on generated and damaged operator text', () => {
     );
   });
 
-  it('never lets a public suffix or a stray single-label name through, and parseConstraints reads the result back', () => {
+  it('never lets a public suffix or a stray single-label name through, and parseConstraints reads the result back', async () => {
     let accepted = 0;
     let withSingleLabelRefusals = 0;
-    fc.assert(
+    await fc.assert(
       fc.property(
         hostnames,
         anyNames,
@@ -542,7 +542,7 @@ describe('buildConstraints on generated and damaged operator text', () => {
     );
     reaches(accepted, 50, 1500);
     // companion: the refusal side is reached, on the exact things the code says it refuses
-    fc.assert(
+    await fc.assert(
       fc.property(
         fc.constantFrom(...PUBLIC_SUFFIXES),
         fc.boolean(),
@@ -557,7 +557,7 @@ describe('buildConstraints on generated and damaged operator text', () => {
       ),
       fuzz(300)
     );
-    fc.assert(
+    await fc.assert(
       fc.property(label, label, (host, other) => {
         fc.pre(other !== host && other !== 'localhost');
         expect(() => buildConstraints({ hostname: host, names: [other], subnets: [] })).toThrow(
@@ -576,8 +576,8 @@ describe('buildConstraints on generated and damaged operator text', () => {
     reaches(withSingleLabelRefusals, 0, 300);
   });
 
-  it('reports an address in the name list as a warning, never as a name', () => {
-    fc.assert(
+  it('reports an address in the name list as a warning, never as a name', async () => {
+    await fc.assert(
       fc.property(label, v4Text, v6Form, (host, v4, v6) => {
         const result = buildConstraints({ hostname: host, names: [v4, v6.text], subnets: [] });
         expect(result.warnings).toHaveLength(2);
@@ -608,12 +608,12 @@ const goodConstraints = fc
   });
 
 describe('parseConstraints on generated and damaged values', () => {
-  it('throws nothing but ConstraintError on any JSON-like value', () => {
+  it('throws nothing but ConstraintError on any JSON-like value', async () => {
     const record = fc.record(
       { dns: jsonValue, excludedDns: jsonValue, subnets: jsonValue, extra: jsonValue },
       { requiredKeys: [] }
     );
-    fc.assert(
+    await fc.assert(
       fc.property(fc.oneof(jsonValue, record, fc.object({ maxDepth: 2 })), (value) => {
         attempt(() => parseConstraints(value));
       }),
@@ -621,9 +621,9 @@ describe('parseConstraints on generated and damaged values', () => {
     );
   });
 
-  it('accepts what buildConstraints makes, and refuses a damaged copy of it or returns something canonical', () => {
+  it('accepts what buildConstraints makes, and refuses a damaged copy of it or returns something canonical', async () => {
     let damagedRefused = 0;
-    fc.assert(
+    await fc.assert(
       fc.property(
         goodConstraints,
         fc.constantFrom('dns', 'excludedDns', 'subnets'),

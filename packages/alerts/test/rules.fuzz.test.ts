@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { afterAll, describe, expect, it } from 'vitest';
 import {
   AlertRulesError,
@@ -155,10 +155,10 @@ const checkAccepted = (entry: Entry): void => {
 describe('parseRuleEntry, on any input', () => {
   it.each(['file', 'saved'] as const)(
     'throws only AlertRulesError naming the place and field, or returns a usable entry (%s)',
-    (source) => {
+    async (source) => {
       let accepted = 0;
       let refused = 0;
-      fc.assert(
+      await fc.assert(
         fc.property(rawEntry, (raw) => {
           const result = attempt(raw, source);
           if (result instanceof Error) {
@@ -181,8 +181,8 @@ describe('parseRuleEntry, on any input', () => {
     }
   );
 
-  it('refuses everything that is not an object', () => {
-    fc.assert(
+  it('refuses everything that is not an object', async () => {
+    await fc.assert(
       fc.property(
         fc.oneof(
           fc.string(),
@@ -201,13 +201,13 @@ describe('parseRuleEntry, on any input', () => {
     );
   });
 
-  it('refuses a field it does not know, however the rule is otherwise valid', () => {
+  it('refuses a field it does not know, however the rule is otherwise valid', async () => {
     const unknown = id.filter(
       (name) =>
         !['id', 'metric', 'for', 'severity', 'message', 'disabled', 'atleast'].includes(name) &&
         !/^(atLeast|atMost|bitsSet|noReadingFor|clearAfter)$/.test(name)
     );
-    fc.assert(
+    await fc.assert(
       fc.property(validEntry, unknown, fc.jsonValue(), (entry, name, value) => {
         fc.pre(!(name in entry));
         const result = attempt({ ...entry, [name]: value });
@@ -229,11 +229,11 @@ describe('parseRuleEntry, on the edges of the rules', () => {
     ...extra
   });
 
-  it('accepts a 32-bit mask and refuses 33 bits or more', () => {
+  it('accepts a 32-bit mask and refuses 33 bits or more', async () => {
     const { atLeast: _unused, ...bare } = rule({});
     expect(attempt({ ...bare, bitsSet: 0xffffffff })).not.toBeInstanceOf(Error);
     expect(attempt({ ...bare, bitsSet: 0x100000000 })).toBeInstanceOf(AlertRulesError);
-    fc.assert(
+    await fc.assert(
       fc.property(fc.integer({ min: 0x100000000, max: Number.MAX_SAFE_INTEGER }), (mask) => {
         const result = attempt({ ...bare, bitsSet: mask });
         expect((result as AlertRulesError).field).toBe('bitsSet');
@@ -258,8 +258,8 @@ describe('parseRuleEntry, on the edges of the rules', () => {
     expect(attempt({ ...silence, metric: '*', noReadingFor: '5min' })).not.toBeInstanceOf(Error);
   });
 
-  it('refuses a message of only white space, of any kind', () => {
-    fc.assert(
+  it('refuses a message of only white space, of any kind', async () => {
+    await fc.assert(
       fc.property(
         fc.string({ unit: fc.constantFrom(' ', '\t', '\n', '\u00a0', '\u2003'), maxLength: 6 }),
         (blank) => {
@@ -273,8 +273,8 @@ describe('parseRuleEntry, on the edges of the rules', () => {
 });
 
 describe('parseRuleEntry, on valid input', () => {
-  it('accepts every generated rule and reads it back through ruleToEntry', () => {
-    fc.assert(
+  it('accepts every generated rule and reads it back through ruleToEntry', async () => {
+    await fc.assert(
       fc.property(validEntry, fc.constantFrom('file', 'saved'), (raw, source) => {
         const result = attempt(raw, source);
         expect(result).not.toBeInstanceOf(Error);
@@ -291,8 +291,8 @@ describe('parseRuleEntry, on valid input', () => {
     );
   });
 
-  it('reads a generated duration as its milliseconds, and "for" defaults clearAfter', () => {
-    fc.assert(
+  it('reads a generated duration as its milliseconds, and "for" defaults clearAfter', async () => {
+    await fc.assert(
       fc.property(id, threshold, seconds, (ruleId, value, s) => {
         const entry = parseRuleEntry(
           {
@@ -316,8 +316,8 @@ describe('parseRuleEntry, on valid input', () => {
     );
   });
 
-  it('keeps a disabled rule as it is for a saved entry and drops its fields for a file entry', () => {
-    fc.assert(
+  it('keeps a disabled rule as it is for a saved entry and drops its fields for a file entry', async () => {
+    await fc.assert(
       fc.property(validEntry, (raw) => {
         const withFlag = { ...raw, disabled: true };
         const file = attempt(withFlag, 'file') as Entry;
@@ -358,7 +358,7 @@ describe('resolveRules and readRulesFile', () => {
     }
   };
 
-  it('throws only AlertRulesError for any file text, and keeps valid files', () => {
+  it('throws only AlertRulesError for any file text, and keeps valid files', async () => {
     let accepted = 0;
     const text = fc.oneof(
       fc.string({ maxLength: 80 }),
@@ -372,7 +372,7 @@ describe('resolveRules and readRulesFile', () => {
           JSON.stringify({ rules: rules.map((rule) => ({ ...rule, metric: undefined })) })
         )
     );
-    fc.assert(
+    await fc.assert(
       fc.property(text, (raw) => {
         const result = resolve(raw);
         if (result instanceof Error) {
@@ -387,9 +387,9 @@ describe('resolveRules and readRulesFile', () => {
     reaches(accepted, 20, 2000);
   });
 
-  it('accepts a rules file of generated valid rules on known metrics', () => {
+  it('accepts a rules file of generated valid rules on known metrics', async () => {
     const known = fc.constantFrom('cpu_load', 'disk_used', 'throttled');
-    fc.assert(
+    await fc.assert(
       fc.property(
         fc.uniqueArray(
           fc.record({ id: id.map((x) => `r_${x}`), atLeast: threshold, severity, message }),
@@ -414,9 +414,9 @@ describe('resolveRules and readRulesFile', () => {
     const dir = mkdtempSync(join(tmpdir(), 'pipulse-rules-fuzz-'));
     afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
-    it('returns the text of a file as UTF-8 and the path as its name', () => {
+    it('returns the text of a file as UTF-8 and the path as its name', async () => {
       let n = 0;
-      fc.assert(
+      await fc.assert(
         fc.property(fc.uint8Array({ maxLength: 200 }), (bytes) => {
           const path = join(dir, `f${n++}.json`);
           writeFileSync(path, bytes);
@@ -429,8 +429,8 @@ describe('resolveRules and readRulesFile', () => {
       );
     });
 
-    it('turns any unreadable path into an AlertRulesError naming the file', () => {
-      fc.assert(
+    it('turns any unreadable path into an AlertRulesError naming the file', async () => {
+      await fc.assert(
         fc.property(
           fc.oneof(fc.string({ maxLength: 40 }), fc.string({ unit: 'binary', maxLength: 40 })),
           (name) => {

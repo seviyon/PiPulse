@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
   MAX_PEM_BLOCKS,
@@ -79,8 +79,8 @@ function onlyPemError(parse: (text: string) => unknown, text: string): void {
 }
 
 describe('PEM parsing of generated and damaged input', () => {
-  it('throws nothing but PemError', () => {
-    fc.assert(
+  it('throws nothing but PemError', async () => {
+    await fc.assert(
       fc.property(anyText, (text) => {
         for (const parse of parsers) onlyPemError(parse, text);
       }),
@@ -88,8 +88,8 @@ describe('PEM parsing of generated and damaged input', () => {
     );
   });
 
-  it('never quotes a block body', () => {
-    fc.assert(
+  it('never quotes a block body', async () => {
+    await fc.assert(
       fc.property(anyText, (text) => {
         for (const parse of parsers) {
           try {
@@ -103,8 +103,8 @@ describe('PEM parsing of generated and damaged input', () => {
     );
   });
 
-  it(`returns at most ${MAX_PEM_BLOCKS} blocks, and each parses again to itself`, () => {
-    fc.assert(
+  it(`returns at most ${MAX_PEM_BLOCKS} blocks, and each parses again to itself`, async () => {
+    await fc.assert(
       fc.property(anyText, fc.boolean(), (text, skipText) => {
         let blocks: PemBlock[];
         try {
@@ -120,7 +120,7 @@ describe('PEM parsing of generated and damaged input', () => {
     );
   });
 
-  it('reads a valid file back as the blocks written, whatever the line ends', () => {
+  it('reads a valid file back as the blocks written, whatever the line ends', async () => {
     const lines = fc.array(bodyLine, { minLength: 1, maxLength: 3 });
     const written = fc.record({
       blocks: fc.array(fc.tuple(label, lines), { minLength: 1, maxLength: MAX_PEM_BLOCKS }),
@@ -129,7 +129,7 @@ describe('PEM parsing of generated and damaged input', () => {
       gap: fc.constantFrom('', '\n', '\r\n\r\n', ' \n'),
       final: fc.boolean()
     });
-    fc.assert(
+    await fc.assert(
       fc.property(written, ({ blocks, eol, blank, gap, final }) => {
         const text =
           blocks
@@ -151,8 +151,8 @@ describe('PEM parsing of generated and damaged input', () => {
     );
   });
 
-  it('refuses a block whose END label differs from its BEGIN label', () => {
-    fc.assert(
+  it('refuses a block whose END label differs from its BEGIN label', async () => {
+    await fc.assert(
       fc.property(
         fc.tuple(label, label).filter(([begin, end]) => begin !== end),
         fc.array(bodyLine, { minLength: 1, maxLength: 3 }),
@@ -168,7 +168,7 @@ describe('PEM parsing of generated and damaged input', () => {
     );
   });
 
-  it('refuses more than 64 KiB', () => {
+  it('refuses more than 64 KiB', async () => {
     // The padded certificates would parse if it weren't for their size, and the one padded
     // with ideographic spaces (3 bytes each) is over the limit in bytes only, not in
     // characters. Repeated units are mostly broken anyway, so the assertion names the size.
@@ -184,7 +184,7 @@ describe('PEM parsing of generated and damaged input', () => {
         .filter((unit) => unit !== '')
         .map((unit) => unit.repeat(Math.floor(MAX_PEM_BYTES / Buffer.byteLength(unit)) + 1))
     );
-    fc.assert(
+    await fc.assert(
       fc.property(oversized, (text) => {
         expect(Buffer.byteLength(text, 'utf8')).toBeGreaterThan(65536);
         for (const parse of parsers) {

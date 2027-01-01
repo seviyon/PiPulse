@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { parseDuration } from '../src/duration.js';
 import { fuzz } from './fuzz.js';
@@ -50,8 +50,8 @@ const anything = fc.oneof(
 );
 
 describe('parseDuration, on any text', () => {
-  it('throws only a plain Error that names the setting, or returns a positive number', () => {
-    fc.assert(
+  it('throws only a plain Error that names the setting, or returns a positive number', async () => {
+    await fc.assert(
       fc.property(anything, fc.boolean(), (text, allowZero) => {
         const result = outcome(text, allowZero);
         if (result instanceof Error) {
@@ -67,8 +67,8 @@ describe('parseDuration, on any text', () => {
     );
   });
 
-  it('returns Infinity only for "forever", never for a number that was written', () => {
-    fc.assert(
+  it('returns Infinity only for "forever", never for a number that was written', async () => {
+    await fc.assert(
       fc.property(anything, (text) => {
         const result = outcome(text);
         if (!(result instanceof Error) && result === Infinity) {
@@ -79,8 +79,8 @@ describe('parseDuration, on any text', () => {
     );
   });
 
-  it('reaches both sides: generated text is both accepted and refused', () => {
-    const sample = fc.sample(nearly, { seed: 20261204, numRuns: 2000 });
+  it('reaches both sides: generated text is both accepted and refused', async () => {
+    const sample = await fc.sample(nearly, { seed: 20261204, numRuns: 2000 });
     const results = sample.map((text) => outcome(text));
     expect(results.some((r) => !(r instanceof Error))).toBe(true);
     expect(results.some((r) => r instanceof Error)).toBe(true);
@@ -102,8 +102,8 @@ describe('parseDuration, on any text', () => {
 });
 
 describe('parseDuration, on valid text', () => {
-  it('reads a number and a unit back exactly, in milliseconds', () => {
-    fc.assert(
+  it('reads a number and a unit back exactly, in milliseconds', async () => {
+    await fc.assert(
       fc.property(
         amount.filter((a) => Number(a) > 0),
         unit,
@@ -120,8 +120,8 @@ describe('parseDuration, on valid text', () => {
     );
   });
 
-  it('accepts "forever" in any case and spacing as Infinity', () => {
-    fc.assert(
+  it('accepts "forever" in any case and spacing as Infinity', async () => {
+    await fc.assert(
       fc.property(
         space,
         space,
@@ -134,7 +134,7 @@ describe('parseDuration, on valid text', () => {
     );
   });
 
-  it('accepts zero in any spelling only with allowZero', () => {
+  it('accepts zero in any spelling only with allowZero', async () => {
     const zero = fc.oneof(
       fc.string({ unit: fc.constant('0'), minLength: 1, maxLength: 5 }),
       fc
@@ -144,7 +144,7 @@ describe('parseDuration, on valid text', () => {
         )
         .map(([x, y]) => `${x}.${y}`)
     );
-    fc.assert(
+    await fc.assert(
       fc.property(zero, unit, (z, u) => {
         expect(outcome(`${z}${u}`)).toBeInstanceOf(Error);
         expect(outcome(`${z}${u}`, true)).toBe(0);
@@ -153,8 +153,8 @@ describe('parseDuration, on valid text', () => {
     );
   });
 
-  it('refuses a unit-less number, a bare m, a sign, an exponent and a missing number', () => {
-    fc.assert(
+  it('refuses a unit-less number, a bare m, a sign, an exponent and a missing number', async () => {
+    await fc.assert(
       fc.property(
         amount,
         fc.constantFrom('', 'm', 'ms', 'sec', 'hr', 'days', 'M', 'mo'),

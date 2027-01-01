@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
   canonicalName,
@@ -260,11 +260,11 @@ const parsers: [string, (text: string) => unknown, fc.Arbitrary<Record<string, u
 describe('the state-file parsers on generated and damaged documents', () => {
   it.each(parsers)(
     '%s throws only its own errors, accepts only what is whole, and both outcomes happen',
-    (_n, parse, valid, same) => {
+    async (_n, parse, valid, same) => {
       const settings = fuzz(2000);
       let accepted = 0;
       let refused = 0;
-      fc.assert(
+      await fc.assert(
         fc.property(anyText(valid), (text) => {
           let read: unknown;
           try {
@@ -286,10 +286,10 @@ describe('the state-file parsers on generated and damaged documents', () => {
     }
   );
 
-  it('parseState accepts only the two modes, in a document of exactly its two keys', () => {
+  it('parseState accepts only the two modes, in a document of exactly its two keys', async () => {
     const settings = fuzz(2000);
     const seen = new Set<string>();
-    fc.assert(
+    await fc.assert(
       fc.property(anyText(stateDoc), (text) => {
         let state: { mode: string };
         try {
@@ -320,15 +320,15 @@ describe('the state-file parsers on generated and damaged documents', () => {
     expect(() => parseState(text)).toThrow(/duplicate key/);
   });
 
-  it('reads back what is written', () => {
-    fc.assert(
+  it('reads back what is written', async () => {
+    await fc.assert(
       fc.property(fc.constantFrom('https', 'legacy-http'), (mode) => {
         expect(parseState(JSON.stringify({ version: 1, mode }))).toEqual({ mode });
         expect(parseState(`${JSON.stringify({ version: 1, mode })}\n`)).toEqual({ mode });
       }),
       fuzz(10)
     );
-    fc.assert(
+    await fc.assert(
       fc.property(fingerprint, instant, constraints, (fp, at, c) => {
         expect(parseStoredConstraints(storedConstraintsJson(fp, at, c))).toEqual({
           version: 1,
@@ -339,13 +339,13 @@ describe('the state-file parsers on generated and damaged documents', () => {
       }),
       fuzz(500)
     );
-    fc.assert(
+    await fc.assert(
       fc.property(meta, fc.boolean(), (m, pretty) => {
         expect(parseMeta(JSON.stringify(m, null, pretty ? 2 : 0))).toEqual(m);
       }),
       fuzz(500)
     );
-    fc.assert(
+    await fc.assert(
       fc.property(renewDoc, (r) => {
         const read = parseRenewStatus(JSON.stringify(r));
         expect(read).toEqual(r);
@@ -374,8 +374,8 @@ describe('the state-file parsers on generated and damaged documents', () => {
       parseRenewStatus,
       '{"version":1,"lastAttempt":1,"result":"failed","reason":"x"'
     ]
-  ])('%s refuses prototype keys and leaves the prototype alone', (_n, parse, open) => {
-    fc.assert(
+  ])('%s refuses prototype keys and leaves the prototype alone', async (_n, parse, open) => {
+    await fc.assert(
       fc.property(
         fc.constantFrom(
           '"__proto__":{}',
@@ -470,13 +470,13 @@ const UNSAFE =
 describe('the runtime status file on generated and damaged documents', () => {
   const keysOf = (value: object) => Object.keys(value).sort();
 
-  it('returns only validated fields', () => {
+  it('returns only validated fields', async () => {
     const settings = fuzz(2000);
     let withCertificate = 0;
     let withoutCertificate = 0;
     let withError = 0;
     let refused = 0;
-    fc.assert(
+    await fc.assert(
       fc.property(
         fc.oneof({ weight: 4, arbitrary: damagedDocument(runtimeDoc) }, fc.json(), fc.string()),
         (text) => {
@@ -536,8 +536,8 @@ describe('the runtime status file on generated and damaged documents', () => {
     }
   });
 
-  it('copies nothing it did not validate', () => {
-    fc.assert(
+  it('copies nothing it did not validate', async () => {
+    await fc.assert(
       fc.property(runtimeDoc, fc.constantFrom('__proto__', 'extra', 'constructor'), (doc, key) => {
         const withExtra = renderEntries([...Object.entries(doc), [key, { admin: true }]]);
         const read = parseRuntimeStatus(withExtra);
@@ -548,7 +548,7 @@ describe('the runtime status file on generated and damaged documents', () => {
     );
   });
 
-  it('printable never lets a control character through', () => {
+  it('printable never lets a control character through', async () => {
     const settings = fuzz(1000);
     const strings = fc.oneof(
       fc.string({ unit: 'binary', minLength: 190, maxLength: 400 }),
@@ -574,7 +574,7 @@ describe('the runtime status file on generated and damaged documents', () => {
     );
     let changed = 0;
     let truncated = 0;
-    fc.assert(
+    await fc.assert(
       fc.property(strings, (text) => {
         const out = printable(text);
         expect(out.replace(/\u2026$/, '')).not.toMatch(UNSAFE);
