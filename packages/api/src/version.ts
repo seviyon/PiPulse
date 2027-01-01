@@ -6,8 +6,6 @@ import { join } from 'node:path';
  * can't know these dates: add a line here when bumping to a new Node major.
  */
 export const NODE_SUPPORT_ENDS: Record<number, string> = {
-  22: '2027-04-30',
-  24: '2028-04-30',
   26: '2029-04-30'
 };
 

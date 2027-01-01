@@ -457,7 +457,7 @@ export function defaultRouteAddresses(
   return unique(found);
 }
 
-/** The subnet the installer may offer: the default-route interface's IPv4 network. */
+/** The subnet a command hint may offer: the default-route interface's IPv4 network. */
 export function candidateSubnet(
   route: { v4?: string; v6?: string },
   interfaces: Interfaces

@@ -20,7 +20,7 @@ export interface Health {
 }
 
 /**
- * Liveness for container managers and the installer: the database answers,
+ * Liveness for container managers: the database answers,
  * and (when tracking readings) something was stored recently. Measured on a
  * monotonic clock, so a wall-clock jump (NTP after boot) can't flip it.
  */
@@ -30,7 +30,7 @@ export function createHealth(
 ): Health {
   const monotonic = options.monotonic ?? (() => performance.now());
   // No reading yet means not healthy: a version that starts but can't collect
-  // must not pass the installer's check (the first poll comes within seconds).
+  // must not pass the container's health check (the first poll comes within seconds).
   let lastReading: number | undefined;
   const startedAt = monotonic();
   let lastAlertCheck: number | undefined;

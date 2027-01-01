@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { parseEnvFile, settingsEnv } from '../../src/common/envfile.js';
 
 describe('parseEnvFile', () => {
-  it('reads KEY=VALUE lines the way systemd and install.sh do: last wins, quotes removed', () => {
+  it('reads KEY=VALUE lines as data: last wins, quotes removed', () => {
     const text = [
       '# comment',
       '; also a comment',
@@ -36,7 +36,7 @@ describe('settingsEnv', () => {
     expect(env['PIPULSE_TLS_DIR']).toBe('/tmp/tls');
     expect(env['PIPULSE_TLS_NAMES']).toBe('io.lan');
   });
-  it('works without the file (the renew unit hides /etc/pipulse; systemd already loaded it)', () => {
+  it('works without the file (the environment already has the settings)', () => {
     const env = settingsEnv(
       { PIPULSE_TLS_NAMES: 'a' },
       {
@@ -56,7 +56,7 @@ describe('settingsEnv', () => {
     expect(() => settingsEnv({}, failing('EACCES'))).toThrow(/can't read .*EACCES/);
     expect(() => settingsEnv({ PATH: '/usr/bin' }, failing('EPERM'))).toThrow(/EPERM/);
   });
-  it('accepts a hidden file when systemd or Docker already loaded PIPULSE_TLS', () => {
+  it('accepts a hidden file when Docker already loaded PIPULSE_TLS', () => {
     expect(settingsEnv({ PIPULSE_TLS: 'off' }, failing('EACCES'))['PIPULSE_TLS']).toBe('off');
   });
   it('never swallows other read errors, even with PIPULSE_TLS set', () => {

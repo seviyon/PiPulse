@@ -3,8 +3,7 @@ import { readFileSync } from 'node:fs';
 export const ENV_FILE = '/etc/pipulse/pipulse.env';
 
 /**
- * pipulse.env as data, the way systemd's EnvironmentFile and install.sh's
- * env_value read it: KEY=VALUE lines, # and ; comments, one pair of
+ * pipulse.env as data, as the `pipulse` command in the image reads it: KEY=VALUE lines, # and ; comments, one pair of
  * surrounding quotes removed, the last line for a key wins. Nothing is ever
  * expanded or run: the CLI runs as root and never sources this file.
  */
@@ -27,8 +26,8 @@ export function parseEnvFile(text: string): Record<string, string> {
 }
 
 /**
- * The settings the CLI acts on: the process environment (systemd already
- * loaded pipulse.env into the renew unit; Docker's env_file does the same),
+ * The settings the CLI acts on: the process environment (Docker's env_file
+ * has already loaded pipulse.env into it),
  * falling back to pipulse.env for anything unset (`docker compose exec` and `run` may not have it).
  */
 export function settingsEnv(
@@ -42,7 +41,7 @@ export function settingsEnv(
     );
   } catch (error) {
     // Missing is fine (the environment has everything). A file that exists but can't be
-    // read is fine only when systemd or Docker already loaded the settings (PIPULSE_TLS is
+    // read is fine only when Docker already loaded the settings (PIPULSE_TLS is
     // set): otherwise an unreadable file would silently run on defaults and could ignore
     // PIPULSE_TLS=off. Anything else (EIO, EISDIR, ...) is never swallowed.
     const code = (error as NodeJS.ErrnoException).code;

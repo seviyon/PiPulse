@@ -20,7 +20,7 @@ const CONTENT_SECURITY_POLICY =
 /**
  * Limits on what one client can hold open. Fastify 5 turns off Node's request timeout, so without
  * these a client that sends good headers and then trickles a body keeps its socket for as long as
- * it likes; every socket also costs a file descriptor, and systemd gives the service 4096.
+ * it likes; every socket also costs a file descriptor, and the process only has so many.
  * A dashboard needs a WebSocket and a few short requests per open tab.
  */
 export const DEFAULT_LIMITS = {

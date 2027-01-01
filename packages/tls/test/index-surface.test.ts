@@ -178,7 +178,7 @@ describe('the package entry', () => {
     expect(Object.keys(tls).sort()).toEqual(EXPORTS);
   });
 
-  // The installer, setup.sh, the pipulse command and the Dockerfile run these files by path.
+  // The pipulse command, compose.yaml and the Dockerfile run these files by path.
   const built = existsSync(fileURLToPath(new URL('../dist/index.js', import.meta.url)));
   it.skipIf(!built).each(['index.js', 'cli.js', 'health-check.js'])('dist/%s exists', (file) => {
     expect(existsSync(fileURLToPath(new URL(`../dist/${file}`, import.meta.url)))).toBe(true);
