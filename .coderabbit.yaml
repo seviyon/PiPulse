@@ -80,7 +80,7 @@ reviews:
     - path: 'packaging/**'
       instructions: >
         POSIX sh only (no bashisms), must pass shellcheck with the repo's
-        .shellcheckrc. Scripts run as root on Raspberry Pi OS (armhf, Node 22)
+        .shellcheckrc. Scripts run as root on 64-bit Raspberry Pi OS
         and Debian: check quoting, set -eu handling and idempotent
         install/upgrade/rollback.
 
@@ -91,8 +91,8 @@ reviews:
 
     - path: '.github/workflows/**'
       instructions: >
-        Actions pinned by commit digest. Node in workflows stays on 22 for
-        the packaging job (armhf ships Node 22).
+        Actions pinned by commit digest. Node in workflows stays on 22, the
+        oldest supported line.
 
     - path: 'docs/superpowers/**'
       instructions: >

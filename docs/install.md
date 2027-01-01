@@ -2,7 +2,7 @@
 
 How to install, upgrade and remove PiPulse on a Raspberry Pi or any Debian-based Linux. For HTTPS see [HTTPS](https.md); for Docker see [Docker](docker.md).
 
-On a Raspberry Pi (or any Debian-based Linux) — Pi 2 and newer, 32- or 64-bit:
+On a Raspberry Pi (or any Debian-based Linux) — 64-bit only (`arm64` or `amd64`):
 
 ```bash
 curl -fsSL https://github.com/seviyon/PiPulse/releases/latest/download/install.sh | sudo sh
@@ -51,4 +51,6 @@ sudo sh install.sh --from pipulse-0.6.1.tar.gz  # a local file
 sudo sh install.sh --uninstall                  # keeps /etc/pipulse and the data; --purge removes them
 ```
 
-**Node.js support.** Each install carries its own Node: 22 LTS on 32-bit Pis (the last Node line built for 32-bit ARM) and 24 LTS on 64-bit. Node security fixes reach you through normal PiPulse releases. Node 22's security support ends on **30 April 2027**; after that a 32-bit Pi keeps working on an unpatched Node, and the Settings page and the startup log say so. Moving PiPulse to a 64-bit Pi is the long-term fix. The Pi 1 and Pi Zero (`armv6`) aren't supported.
+**Node.js support.** Each install carries its own Node 24 LTS. Node security fixes reach you through normal PiPulse releases.
+
+**32-bit is not supported.** 32-bit Raspberry Pi OS (`armhf`, also with a 64-bit kernel) is refused by the installer, and no `armhf` packages are published. An older 32-bit install keeps running its last version and gets no updates.

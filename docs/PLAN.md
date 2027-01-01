@@ -133,11 +133,11 @@ A scheduled job downsamples raw rows into `metrics_rollup` and prunes old raw da
 
 **Update (Phase 6, as built — `docs/superpowers/specs/2026-09-28-packaging-design.md`):** three install paths from GitHub, all with the same result on disk:
 
-- **apt (the default):** a one-line installer adds PiPulse's signed apt repository (GitHub Pages) and installs the `pipulse` package; `apt upgrade` then keeps it current, the way RPi-Monitor was installed. One `.deb` per CPU (`armhf`, `arm64`, `amd64`).
+- **apt (the default):** a one-line installer adds PiPulse's signed apt repository (GitHub Pages) and installs the `pipulse` package; `apt upgrade` then keeps it current, the way RPi-Monitor was installed. One `.deb` per CPU (`arm64`, `amd64`).
 - **Release tarball:** the same files for systems without apt and for testing a build before release; the installer rolls an upgrade back on its own if `/api/health` doesn't answer.
 - **Docker, 64-bit only** (`arm64`, `amd64`): Debian-slim image, non-root, `network_mode: host`, `/boot/firmware`, `/etc/os-release` and the Pi model mounted read-only under `PIPULSE_HOST_ROOT`. **No `pid: host`** after all: CPU, memory, swap and load come from kernel-wide counters, and PiPulse lists no processes. The two `vcgencmd` readings show "Not available in Docker". A real-host check is still open for the Pi 5.
 
-Native installs run as an unprivileged `pipulse` user (in `video`) from `/opt/pipulse`, with settings in `/etc/pipulse/pipulse.env`, data in `/var/lib/pipulse` and a sandboxed systemd unit, and carry their **own Node**: 22 LTS on 32-bit Pis — the last Node line with 32-bit ARM builds, security support until 2027-04-30 — and 24 LTS on 64-bit. Pi 1/Zero (`armv6`) aren't supported. Releases come from labelled PR merges (`release:patch|minor|major`, first `v0.6.0`); Renovate keeps every dependency, Action, base image and bundled Node current. See `docs/RELEASING.md`.
+Native installs run as an unprivileged `pipulse` user (in `video`) from `/opt/pipulse`, with settings in `/etc/pipulse/pipulse.env`, data in `/var/lib/pipulse` and a sandboxed systemd unit, and carry their **own Node** (24 LTS). 32-bit ARM is not supported (dropped in 2027; Node 22 was its last line). Releases come from labelled PR merges (`release:patch|minor|major`, first `v0.6.0`); Renovate keeps every dependency, Action, base image and bundled Node current. See `docs/RELEASING.md`.
 
 ## Feature parity vs. legacy RPi-Monitor
 

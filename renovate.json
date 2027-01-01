@@ -29,7 +29,7 @@
       "enabled": false
     },
     {
-      "description": "The workflows and their containers run the Node that ships on the Pi (armhf stays on 22).",
+      "description": "The workflows and their containers run Node 22, the oldest supported line (engines >=22.13).",
       "matchManagers": ["github-actions"],
       "matchDepNames": ["node"],
       "allowedVersions": "<23"
@@ -37,11 +37,6 @@
     {
       "description": "Types for the oldest supported Node (engines >=22.13), so nothing newer than Node 22 typechecks.",
       "matchPackageNames": ["@types/node"],
-      "allowedVersions": "<23"
-    },
-    {
-      "matchFileNames": ["packaging/node-versions.json"],
-      "matchDepNames": ["node-armhf"],
       "allowedVersions": "<23"
     },
     {
@@ -87,7 +82,7 @@
     {
       "customType": "regex",
       "managerFilePatterns": ["/^packaging/node-versions\\.json$/"],
-      "matchStrings": ["\"(?<depName>armhf|arm64|amd64)\": \"(?<currentValue>[0-9.]+)\""],
+      "matchStrings": ["\"(?<depName>arm64|amd64)\": \"(?<currentValue>[0-9.]+)\""],
       "depNameTemplate": "node-{{depName}}",
       "packageNameTemplate": "node",
       "datasourceTemplate": "node-version"

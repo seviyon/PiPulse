@@ -31,7 +31,7 @@ for tag in $previous; do
     die "$tag: SHA256SUMS is not signed by the PiPulse release key"
   # The names carry the version, and the signature covers names and checksums together, so an older
   # release's files served under this tag are not listed under the names asked for.
-  for arch in armhf arm64 amd64; do
+  for arch in arm64 amd64; do
     deb=pipulse_${v}_$arch.deb
     [ -f "$dir/$deb" ] || die "$tag: $deb is missing"
     awk -v name="$deb" '$2 == name' "$dir/SHA256SUMS" > "$work/sum"

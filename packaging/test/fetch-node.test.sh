@@ -7,18 +7,16 @@ export PIPULSE_NODE_VERSIONS="$here/node-versions.json"
 fail=0
 check() { if "$@"; then echo "ok - $name"; else echo "not ok - $name"; fail=1; fi; }
 
-name='maps a 64-bit kernel with 32-bit userland to armhf'
+# 32-bit is refused, whether dpkg names it or only the CPU does (no dpkg).
+name='refuses a 32-bit userland, even on a 64-bit kernel'
 fake=$(mktemp -d)
 printf '#!/bin/sh\necho armhf\n' > "$fake/dpkg" && chmod +x "$fake/dpkg"
-check sh -c "PATH='$fake':\$PATH; . '$here/lib.sh'; [ \"\$(pipulse_arch)\" = armhf ]"
+check sh -c "PATH='$fake':\$PATH sh -c '. \"$here/lib.sh\"; pipulse_arch' 2>&1 | grep -q '32-bit is no longer supported'"
 
-name='refuses a Pi Zero or Pi 1 (Raspbian says armhf, the CPU is armv6)'
-fake6=$(mktemp -d)
-printf '#!/bin/sh\necho armhf\n' > "$fake6/dpkg" && printf '#!/bin/sh\necho armv6l\n' > "$fake6/uname" && chmod +x "$fake6/dpkg" "$fake6/uname"
-check sh -c "! PATH='$fake6':\$PATH sh -c '. \"$here/lib.sh\"; pipulse_arch' 2>/dev/null"
-
-name='refuses armv6'
-check sh -c "! PIPULSE_ARCH=armel sh -c '. \"$here/lib.sh\"; pipulse_arch' 2>/dev/null"
+for cpu in armhf armel armv7l armv6l; do
+  name="refuses $cpu"
+  check sh -c "! PIPULSE_ARCH=$cpu sh -c '. \"$here/lib.sh\"; pipulse_arch' 2>/dev/null"
+done
 
 # The container's own CPU, so the fetched Node can run here (amd64 in CI, arm64 on a Mac).
 arch=$(pipulse_arch)

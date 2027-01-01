@@ -16,7 +16,7 @@ How versions get made, what a release publishes, and the one-time GitHub setup i
 `.github/workflows/release.yml` then, in one run:
 
 1. tests and builds once, and assembles `pipulse-<version>.tar.gz`;
-2. builds `pipulse_<version>_{armhf,arm64,amd64}.deb`, each with its Node (downloaded and GPG-verified), and runs `lintian` on them;
+2. builds `pipulse_<version>_{arm64,amd64}.deb`, each with its Node (downloaded and GPG-verified), and runs `lintian` on them;
 3. pushes `ghcr.io/seviyon/pipulse:<version>` and `:latest` (`linux/arm64`, `linux/amd64`);
 4. rebuilds the apt repository from the new `.deb`s and those of the two newest earlier releases (downloaded from GitHub Releases and checked against each release's signed `SHA256SUMS`; nothing already on `gh-pages` is carried over, and a release that fails the check stops this one), signs its indexes, and force-pushes the branch as a single fresh commit, so old packages don't pile up in its history;
 5. writes and signs `SHA256SUMS`, tags `v<version>`, and publishes the GitHub Release with the tarball, `.deb`s, `install.sh`, `compose.yaml` and the checksums (the shipped `compose.yaml` is rewritten to this release's image tag; the copy in the repository follows `:latest`, so until a release finishes its image can be older than the file, and a Renovate digest PR opened in that window would pin the old one: close it or let the next release's PR replace it);
@@ -81,6 +81,5 @@ Renovate proposes it as a major update (it waits for review). Before merging:
 
 - add the line's end of security support to `NODE_SUPPORT_ENDS` in `packages/api/src/version.ts` (from <https://github.com/nodejs/Release>), so the About section and the startup log know it;
 - check `allowedVersions` in `renovate.json` still covers it;
-- for `armhf`, there is nothing after Node 22 (no 32-bit ARM builds), which is why Renovate keeps it below 23.
 
 If a Node download fails verification with an unknown key, Node has added a releaser: refresh `packaging/node-keys/pubring.kbx` (see its README).

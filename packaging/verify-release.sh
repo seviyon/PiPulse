@@ -22,8 +22,8 @@ repo=$(cd "$here/.." && pwd)
 [ "$#" -eq 2 ] || die "usage: verify-release.sh VERSION OUT_DIR"
 version=$1 out=$2
 name="pipulse-$version"
-# The release ships all three; the test suite builds only its own CPU's.
-arches=${PIPULSE_VERIFY_ARCHES:-armhf arm64 amd64}
+# The release ships both; the test suite builds only its own CPU's.
+arches=${PIPULSE_VERIFY_ARCHES:-arm64 amd64}
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 fail=0

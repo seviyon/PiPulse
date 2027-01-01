@@ -13,6 +13,13 @@ sh "$repo/packaging/install.sh" --from "$out/pipulse-0.0.0-test.tar.gz" --no-sta
 [ -f /opt/pipulse/app/version.json ] && ok 'app installed' || bad 'app installed'
 [ -x /usr/bin/pipulse ] && ok 'pipulse command' || bad 'pipulse command'
 pipulse version | grep -q '^PiPulse 0.0.0-test, Node v' && ok 'pipulse version' || bad 'pipulse version'
+# A 32-bit system is refused before anything changes: by the one-liner and by a tarball.
+fake32=$(mktemp -d)
+printf '#!/bin/sh\necho armhf\n' > "$fake32/dpkg" && chmod +x "$fake32/dpkg"
+refused32() { ! PATH="$fake32:$PATH" sh "$repo/packaging/install.sh" "$@" </dev/null > "$out/32.log" 2>&1 && grep -q '32-bit is no longer supported' "$out/32.log"; }
+refused32 && [ ! -e /etc/apt/sources.list.d/pipulse.list ] && ok 'the one-liner refuses 32-bit and adds no apt source' || { cat "$out/32.log"; bad 'the one-liner refuses 32-bit'; }
+before=$(stat -c %Y /opt/pipulse/app)
+refused32 --from "$out/pipulse-0.0.0-test.tar.gz" --no-start && [ "$(stat -c %Y /opt/pipulse/app)" = "$before" ] && [ ! -e /opt/pipulse/app.new ] && ok 'a tarball refuses 32-bit and leaves the install alone' || { cat "$out/32.log"; bad 'a tarball refuses 32-bit'; }
 # A tarball whose members belong to another uid (the release runner's 1001) and carry a setuid
 # bit must not leave either behind in /opt/pipulse: root runs scripts from there.
 sh "$repo/packaging/install.sh" --uninstall >/dev/null 2>&1 || true

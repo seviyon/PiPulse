@@ -51,7 +51,7 @@ The original RPi-Monitor is a great idea that hasn't had a real release since 20
 
 | Layer | Choice |
 | --- | --- |
-| Runtime | Node.js >=22.13.0 (needed for built-in `node:sqlite` without a flag); the packages and the Docker image bring their own: Node 22 on 32-bit ARM, Node 24 on 64-bit |
+| Runtime | Node.js >=22.13.0 (needed for built-in `node:sqlite` without a flag); the packages and the Docker image bring their own: Node 24 (64-bit only) |
 | Language | TypeScript, end to end |
 | Metrics collection | [`systeminformation`](https://systeminformation.io/) + Pi-specific shell-outs |
 | Storage | SQLite via built-in `node:sqlite` (`DatabaseSync`), WAL mode: no native module, no install step |
@@ -65,7 +65,7 @@ Exact versions are in `package.json` and `package-lock.json`; Renovate keeps the
 
 ## Install
 
-On a Raspberry Pi (or any Debian-based Linux), Pi 2 and newer, 32- or 64-bit:
+On a Raspberry Pi (or any Debian-based Linux), on a 64-bit OS (Pi 3 and newer):
 
 ```bash
 curl -fsSL https://github.com/seviyon/PiPulse/releases/latest/download/install.sh | sudo sh

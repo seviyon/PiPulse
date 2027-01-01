@@ -56,7 +56,6 @@ die() { printf '[pipulse] error: %s\n' "$*" >&2; exit 1; }
 
 install_apt() {
   command -v apt-get >/dev/null 2>&1 || die 'no apt here: use --tarball'
-  [ "$(uname -m)" != armv6l ] || die 'this Pi (armv6) is not supported: Node 22 has no official build for it'
 
   # What is already here, so a failure can put it back: a Pi installed from apt
   # may run the one-liner again.
@@ -549,6 +548,12 @@ main() {
     shift
   done
   [ "$(id -u)" -eq 0 ] || die 'run as root (sudo)'
+  # Refused here, before a question is asked or anything changes. Removing stays possible.
+  if { [ "$mode" = apt ] || [ "$mode" = tarball ]; } && command -v dpkg >/dev/null 2>&1; then
+    case $(dpkg --print-architecture) in
+      armhf | armel) die '32-bit is no longer supported; use a 64-bit OS (nothing was changed)' ;;
+    esac
+  fi
   if [ "$mode" = apt ] || [ "$mode" = tarball ]; then
     # A local tarball says which release it is; if it doesn't, don't ask about an option it may ignore.
     ask=yes

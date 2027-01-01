@@ -4,18 +4,15 @@ die() { printf '[pipulse] error: %s\n' "$*" >&2; exit 1; }
 
 # The CPU as Debian names it: userland, not kernel (a Pi 4 on 32-bit Pi OS is armhf).
 pipulse_arch() {
-  # Raspbian's armhf is built for armv6, so dpkg says armhf on a Pi 1 or Zero too:
-  # ask the CPU itself first.
-  [ "$(uname -m)" != armv6l ] || die "this Pi (armv6) is not supported: Node 22 has no official build for it"
   arch=${PIPULSE_ARCH:-}
   if [ -z "$arch" ]; then
     if command -v dpkg >/dev/null 2>&1; then arch=$(dpkg --print-architecture)
-    else case $(uname -m) in armv7l) arch=armhf ;; aarch64) arch=arm64 ;; x86_64) arch=amd64 ;; *) arch=$(uname -m) ;; esac
+    else case $(uname -m) in aarch64) arch=arm64 ;; x86_64) arch=amd64 ;; *) arch=$(uname -m) ;; esac
     fi
   fi
   case $arch in
-    armhf | arm64 | amd64) printf '%s\n' "$arch" ;;
-    armel | armv6l) die "this Pi (armv6) is not supported: Node 22 has no official build for it" ;;
+    arm64 | amd64) printf '%s\n' "$arch" ;;
+    armhf | armel | armv7l | armv6l) die '32-bit is no longer supported; use a 64-bit OS' ;;
     *) die "unsupported CPU: $arch" ;;
   esac
 }
@@ -41,7 +38,7 @@ node_version() {
 }
 
 # node_dist ARCH — Node's name for that CPU in its download file names.
-node_dist() { case $1 in armhf) echo armv7l ;; arm64) echo arm64 ;; amd64) echo x64 ;; esac; }
+node_dist() { case $1 in arm64) echo arm64 ;; amd64) echo x64 ;; esac; }
 
 # pipulse_health — the installed version's shared health check (HTTP, or verified HTTPS)
 # with only the settings it reads, each through env_value (pipulse.env is data, never

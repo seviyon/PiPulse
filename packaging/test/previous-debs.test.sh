@@ -26,7 +26,7 @@ sign() {
 # release VERSION — a published release with one .deb per CPU.
 release() {
   mkdir -p "$fix/v$1"
-  for a in armhf arm64 amd64; do echo "deb $1 $a" > "$fix/v$1/pipulse_${1}_$a.deb"; done
+  for a in arm64 amd64; do echo "deb $1 $a" > "$fix/v$1/pipulse_${1}_$a.deb"; done
   sign "v$1"
   echo "v$1" >> "$fix/tags"
 }
@@ -60,7 +60,7 @@ chmod +x "$base/bin/gh"
 
 run() { FIX=$fix PATH="$base/bin:$PATH" PIPULSE_APT_KEY=$base/key.gpg sh "$repo/packaging/previous-debs.sh" 0.10.2 "$base/out" 2 >"$base/log" 2>&1; }
 got() { find "$base/out" -mindepth 1 -printf '%f\n' | LC_ALL=C sort | tr '\n' ' '; }
-want='pipulse_0.10.0_amd64.deb pipulse_0.10.0_arm64.deb pipulse_0.10.0_armhf.deb pipulse_0.10.1_amd64.deb pipulse_0.10.1_arm64.deb pipulse_0.10.1_armhf.deb '
+want='pipulse_0.10.0_amd64.deb pipulse_0.10.0_arm64.deb pipulse_0.10.1_amd64.deb pipulse_0.10.1_arm64.deb '
 # refused NAME REASON — the script fails for that reason and hands over nothing at all.
 refused() {
   if run; then bad "$1 (was accepted)"
@@ -71,14 +71,20 @@ refused() {
 
 fresh
 if run && [ "$(got)" = "$want" ]; then ok 'the two newest earlier releases, not this one'; else bad "the two newest earlier releases, not this one: $(got)"; cat "$base/log"; fi
-[ "$(cat "$base/out/pipulse_0.10.1_armhf.deb")" = 'deb 0.10.1 armhf' ] && ok 'the files are the published ones' || bad 'the files are the published ones'
+[ "$(cat "$base/out/pipulse_0.10.1_arm64.deb")" = 'deb 0.10.1 arm64' ] && ok 'the files are the published ones' || bad 'the files are the published ones'
 
 fresh
 echo planted > "$fix/v0.10.1/pipulse_9.9.9_amd64.deb"
 if run && [ "$(got)" = "$want" ]; then ok 'an extra .deb in a release is not taken'; else bad "an extra .deb in a release is not taken: $(got)"; fi
 
+# Releases published before 32-bit was dropped still hold an armhf .deb, listed in SHA256SUMS.
 fresh
-echo changed > "$fix/v0.10.0/pipulse_0.10.0_armhf.deb"
+echo old > "$fix/v0.10.1/pipulse_0.10.1_armhf.deb"
+sign v0.10.1
+if run && [ "$(got)" = "$want" ]; then ok 'an earlier armhf .deb is left behind'; else bad "an earlier armhf .deb is left behind: $(got)"; cat "$base/log"; fi
+
+fresh
+echo changed > "$fix/v0.10.0/pipulse_0.10.0_arm64.deb"
 refused 'a changed .deb is refused' 'v0.10.0.*does not match'
 
 fresh
@@ -102,7 +108,7 @@ refused 'a .deb the signed checksums do not list is refused' 'v0.10.1.*pipulse_0
 fresh
 cp "$fix/v0.10.0"/* "$fix/v0.10.1/"
 rm "$fix/v0.10.1"/pipulse_0.10.1_*.deb
-refused 'an older release served again under a newer tag is refused' 'v0.10.1.*pipulse_0.10.1_armhf.deb is missing'
+refused 'an older release served again under a newer tag is refused' 'v0.10.1.*pipulse_0.10.1_arm64.deb is missing'
 
 fresh
 rm "$fix/v0.10.0/pipulse_0.10.0_arm64.deb"

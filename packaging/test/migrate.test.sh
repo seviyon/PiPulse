@@ -57,6 +57,7 @@ tarball_intact && ok 'unreachable repository: tarball install untouched' || bad 
 bad_dir=$(mktemp -d)
 dpkg-deb -R "$out/pipulse_0.0.2_$arch.deb" "$bad_dir/pkg"
 printf '#!/bin/sh\necho "simulated preinst failure" >&2\nexit 1\n' > "$bad_dir/pkg/DEBIAN/preinst"
+chmod 755 "$bad_dir/pkg/DEBIAN/preinst"
 dpkg-deb --root-owner-group --build "$bad_dir/pkg" "$bad_dir/pipulse_0.0.2_$arch.deb" >/dev/null
 bad_repo=$(mktemp -d)
 sh "$repo/packaging/apt-publish.sh" "$bad_repo" 3 "$bad_dir/pipulse_0.0.2_$arch.deb" >/dev/null
