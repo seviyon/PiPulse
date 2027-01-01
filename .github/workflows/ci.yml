@@ -71,16 +71,12 @@ jobs:
         with:
           persist-credentials: false
       - name: Shellcheck the packaging scripts
-        run: shellcheck packaging/*.sh packaging/pipulse packaging/deb/preinst packaging/deb/postinst packaging/deb/prerm packaging/deb/postrm packaging/test/*.sh
+        run: shellcheck packaging/*.sh packaging/pipulse packaging/test/*.sh
 
-  packaging-shard:
-    # Installs, upgrades, rolls back and removes PiPulse in a clean Debian container,
-    # split in two so neither half holds a pull request for long.
+  packaging:
+    # The release scripts' shell tests, and the TLS tests as root (the ownership tests, which
+    # chown to another user, skip everywhere else).
     runs-on: ubuntu-26.04
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2]
     container:
       image: node:22-bookworm-slim@sha256:c88745c2d38bc82ba20d2bdfdb18423b1d2b8968dbcfc6dbae140044ed14b31e
       # The image is pulled before any step runs, so it logs in here (see the docker job).
@@ -92,53 +88,13 @@ jobs:
         with:
           persist-credentials: false
       - name: Tools the tests need
-        run: apt-get update -qq && apt-get install -y -qq gpgv curl xz-utils ca-certificates adduser iproute2 procps python3 lintian gnupg apt-utils openssl strace systemd jq >/dev/null
+        run: apt-get update -qq && apt-get install -y -qq openssl jq >/dev/null
       - run: npm ci --ignore-scripts
       - run: npm run build
-      # Before the packaging tests: they leave PiPulse installed, and the TLS commands read
-      # /etc/pipulse/pipulse.env.
       - name: TLS unit tests as root
-        if: matrix.shard == 1
-        # The ownership tests (chown to another user) skip everywhere else; this container runs as root.
         run: npx vitest run packages/tls
-      - name: Packaging tests
-        # run.sh holds the shard lists; verify-release runs in its own job (packaging-verify).
-        run: sh packaging/test/run.sh --shard ${{ matrix.shard }}
-
-  packaging:
-    # The required check of `main`: passes only when every shard passed. always() is needed
-    # because a skipped required check counts as passing.
-    needs: packaging-shard
-    if: always()
-    runs-on: ubuntu-26.04
-    steps:
-      - name: Both packaging shards passed
-        env:
-          RESULT: ${{ needs.packaging-shard.result }}
-        run: |
-          echo "packaging-shard: $RESULT"
-          test "$RESULT" = success
-
-  packaging-verify:
-    # The release verifier's test builds a whole release and checks it about a dozen times (about 9 minutes),
-    # so it runs beside the packaging shards, not after them. It needs its own checkout, dependencies and build, because
-    # the test packs the built dashboard and application. Add this job's name to the required checks of `main`.
-    runs-on: ubuntu-26.04
-    container:
-      image: node:22-bookworm-slim@sha256:c88745c2d38bc82ba20d2bdfdb18423b1d2b8968dbcfc6dbae140044ed14b31e
-      credentials:
-        username: ${{ secrets.DOCKERHUB_USERNAME }}
-        password: ${{ secrets.DOCKERHUB_TOKEN }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          persist-credentials: false
-      - name: Tools the test needs
-        run: apt-get update -qq && apt-get install -y -qq gpgv curl xz-utils ca-certificates gnupg jq >/dev/null
-      - run: npm ci --ignore-scripts
-      - run: npm run build
-      - name: Release verification test
-        run: sh packaging/test/run.sh verify-release
+      - name: Release script tests
+        run: sh packaging/test/run.sh
 
   tls-openssl4:
     # Issuance runs through the host's openssl, and OpenSSL 4 is arriving (Fedora rawhide ships it).

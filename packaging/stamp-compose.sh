@@ -1,8 +1,7 @@
 #!/bin/sh
 # stamp-compose.sh IN OUT VERSION — copies compose.yaml with its image set to that release's tag
 # (the repository's copy follows :latest, so until a release finishes its image can be older than
-# the file). Used by the release build and, to check what the build handed over, by
-# verify-release.sh.
+# the file). Used by the release workflow.
 set -eu
 [ "$#" -eq 3 ] || { echo 'usage: stamp-compose.sh IN OUT VERSION' >&2; exit 1; }
 sed "s#ghcr.io/seviyon/pipulse:latest#ghcr.io/seviyon/pipulse:$3#" "$1" > "$2"

@@ -5,9 +5,9 @@
 [![License: MIT](https://img.shields.io/github/license/seviyon/PiPulse)](LICENSE)
 [![CodeFactor](https://www.codefactor.io/repository/github/seviyon/pipulse/badge)](https://www.codefactor.io/repository/github/seviyon/pipulse)
 [![Coverage](https://codecov.io/gh/seviyon/PiPulse/graph/badge.svg)](https://codecov.io/gh/seviyon/PiPulse)
-[![Node.js](https://img.shields.io/badge/node-%3E%3D22.13-339933?logo=nodedotjs&logoColor=white)](docs/install.md)
+[![Node.js](https://img.shields.io/badge/node-%3E%3D22.13-339933?logo=nodedotjs&logoColor=white)](docs/docker.md)
 [![TypeScript](https://img.shields.io/badge/TypeScript-end%20to%20end-3178C6?logo=typescript&logoColor=white)](docs/architecture.md)
-[![Raspberry Pi](https://img.shields.io/badge/Raspberry%20Pi-2%20and%20newer-C51A4A?logo=raspberrypi&logoColor=white)](docs/install.md)
+[![Raspberry Pi](https://img.shields.io/badge/Raspberry%20Pi-64--bit-C51A4A?logo=raspberrypi&logoColor=white)](docs/docker.md)
 [![Renovate](https://img.shields.io/badge/renovate-enabled-brightgreen?logo=renovate)](renovate.json)
 [![Last commit](https://img.shields.io/github/last-commit/seviyon/PiPulse)](https://github.com/seviyon/PiPulse/commits/main)
 [![Open issues](https://img.shields.io/github/issues/seviyon/PiPulse)](https://github.com/seviyon/PiPulse/issues)
@@ -17,7 +17,7 @@
 A modern, from-scratch rewrite of [RPi-Monitor](https://github.com/RPi-Monitor/RPi-Monitor) — real-time system monitoring for a Raspberry Pi (or any Linux single-board computer), with a lightweight collector daemon, an embedded time-series store, and a fast web dashboard.
 
 
-> **Status: in daily use, still before 1.0.** All [roadmap](#roadmap) phases are done, and PiPulse has replaced RPi-Monitor on the reference Pi, a Raspberry Pi 2 (armv7l).
+> **Status: in daily use, still before 1.0.** All [roadmap](#roadmap) phases are done, and PiPulse has replaced RPi-Monitor on the reference Pi, a Raspberry Pi 2 (armv7l, since retired: PiPulse now ships for 64-bit Docker hosts only).
 
 ## Why
 
@@ -30,9 +30,8 @@ The original RPi-Monitor is a great idea that hasn't had a real release since 20
 - Alerts with hysteresis, edited in the browser or in a rules file, with acknowledging and webhook notifications (e.g. [Apprise](https://github.com/caronc/apprise))
 - HTTPS by default on a fresh install, from a certificate authority made for that Pi, or your own certificate
 - Sign-in: changing settings or rules needs an admin password (without one the dashboard is read-only), and reading can be protected too
-- Updates page that says what `apt-get upgrade` would install (it installs nothing itself)
 - REST API with JSON for current and historical metrics
-- A native systemd service (apt or tarball) and an official Docker image
+- An official Docker image (`arm64`, `amd64`) with a compose file
 
 **Not built:**
 
@@ -51,7 +50,7 @@ The original RPi-Monitor is a great idea that hasn't had a real release since 20
 
 | Layer | Choice |
 | --- | --- |
-| Runtime | Node.js >=22.13.0 (needed for built-in `node:sqlite` without a flag); the packages and the Docker image bring their own: Node 22 on 32-bit ARM, Node 24 on 64-bit |
+| Runtime | Node.js >=22.13.0 (needed for built-in `node:sqlite` without a flag); the Docker image brings Node 24 |
 | Language | TypeScript, end to end |
 | Metrics collection | [`systeminformation`](https://systeminformation.io/) + Pi-specific shell-outs |
 | Storage | SQLite via built-in `node:sqlite` (`DatabaseSync`), WAL mode: no native module, no install step |
@@ -59,31 +58,27 @@ The original RPi-Monitor is a great idea that hasn't had a real release since 20
 | Frontend | Preact + Vite (React-compatible, ~3 KB runtime), [uPlot](https://github.com/leeoniya/uPlot) for the charts |
 | Testing | Vitest (unit and integration; happy-dom for the dashboard), Playwright Test (end-to-end, Chromium only, in CI), StrykerJS mutation testing (run by hand) |
 | Lint/format | ESLint (flat config, typescript-eslint) + Prettier |
-| Deployment | apt package and release tarball (systemd service, bundled Node), and a 64-bit Docker image (`linux/arm64`, `linux/amd64`, on Debian 12, scanned for known vulnerabilities monthly and after each release) |
+| Deployment | Docker image (`linux/arm64`, `linux/amd64`, on Debian 12, scanned for known vulnerabilities monthly and after each release) and a compose file |
 
 Exact versions are in `package.json` and `package-lock.json`; Renovate keeps them current. TypeScript stays on 6.x until `typescript-eslint` supports TypeScript 7.
 
 ## Install
 
-On a Raspberry Pi (or any Debian-based Linux), Pi 2 and newer, 32- or 64-bit:
+Docker on a 64-bit host (a Pi 3/4/5 on a 64-bit OS, or a PC):
 
 ```bash
-curl -fsSL https://github.com/seviyon/PiPulse/releases/latest/download/install.sh | sudo sh
+curl -fsSLO https://github.com/seviyon/PiPulse/releases/latest/download/compose.yaml
+docker compose up -d
 ```
 
-That adds PiPulse's signed apt repository and installs the `pipulse` package, which carries its own Node.js. It runs as the `pipulse` service on port **8889** (it can run next to RPi-Monitor, which uses 8888). New releases arrive with `sudo apt update && sudo apt upgrade`.
-
-A fresh install serves **HTTPS** from a certificate authority made for this Pi: the installer prints its fingerprint, and you trust it once on each device ([HTTPS](docs/https.md)). An install upgraded from before 0.7.0 stays on plain HTTP until you run `sudo pipulse tls enable`. Settings live in `/etc/pipulse/pipulse.env`.
-
-More: [reading the script first, the tarball, remove and Node support](docs/install.md), and [Docker](docs/docker.md).
+It serves **HTTPS** on port **8889** from a certificate authority made for this host: `docker compose logs pipulse-tls` shows its fingerprint, and you trust it once on each device ([HTTPS](docs/https.md)). Settings, passwords and upgrades: [Install](docs/docker.md).
 
 ## Documentation
 
 | Page | What is in it |
 | --- | --- |
-| [Install](docs/install.md) | apt, tarball, the `pipulse` command, removing, Node.js support |
+| [Install](docs/docker.md) | Docker compose setup, settings, password, upgrades, the CA sidecar |
 | [HTTPS](docs/https.md) | trusting the Pi's CA, your own certificate, renewal, backups and recovery |
-| [Docker](docs/docker.md) | compose services, the CA sidecar, upgrading to 0.7.0 |
 | [Configuration](docs/configuration.md) | every environment variable, retention, sign-in and Settings |
 | [Alerts and notifications](docs/alerts.md) | built-in rules, your own rules file, webhooks |
 | [API](docs/api.md) | REST endpoints and the live WebSocket |
@@ -104,7 +99,7 @@ More: [reading the script first, the tarball, remove and Node support](docs/inst
 | 5b-1 | Sign-in, settings, retention editor | ✅ Done |
 | 5b-2 | Alert rules in the browser, acknowledging alerts | ✅ Done |
 | 5b-3 | Notifications (webhook) | ✅ Done |
-| 6 | Packaging (apt, tarball, Docker, releases, Renovate) | ✅ Done |
+| 6 | Packaging (Docker image, releases, Renovate; the native packages were removed later) | ✅ Done |
 | 6b | HTTPS by default (a per-Pi CA, or your own certificate) | ✅ Done (6b-1 your own certificate, 6b-2a generated CA, 6b-2b status and alerts, 6b-2c default and Docker) |
 | 7 | Cutover from the legacy daemon | ✅ Done (RPi-Monitor stopped and disabled on the Pi 2026-10-18) |
 

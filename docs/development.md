@@ -22,7 +22,7 @@ npx --prefix e2e playwright install chromium   # add --with-deps on Linux
 npm run test:e2e
 ```
 
-To run the server (collector + dashboard + REST API + WebSocket feed) from a build, then open `http://<host>:8889/` (an installed PiPulse reads the same variables from `/etc/pipulse/pipulse.env`):
+To run the server (collector + dashboard + REST API + WebSocket feed) from a build, then open `http://<host>:8889/` (Docker reads the same variables from `pipulse.env`):
 
 ```bash
 PIPULSE_DB_PATH=~/pipulse-data/pipulse.sqlite PIPULSE_PORT=8889 \

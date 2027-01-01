@@ -1,9 +1,7 @@
 #!/bin/sh
-# pipulse — PiPulse's command-line helper (installed as /usr/bin/pipulse).
+# pipulse — PiPulse's command-line helper (/usr/bin/pipulse in the Docker image).
 set -eu
-node=/opt/pipulse/node/bin/node
-# The Docker image has no bundled Node of its own: use the image's.
-[ -x "$node" ] || node=/usr/local/bin/node
+node=/usr/local/bin/node
 app=/opt/pipulse/app
 env=/etc/pipulse/pipulse.env
 # The service's settings (and NODE_EXTRA_CA_CERTS), read as data the way systemd reads them: one
