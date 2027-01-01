@@ -1,4 +1,12 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  utimesSync,
+  writeFileSync
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -230,6 +238,18 @@ describe('certificateAlertContext', () => {
   });
 });
 
+/**
+ * Rewrites a certificate file the way a later replacement would look: a kernel with coarse file
+ * times can give a rewrite in the same few milliseconds the old file's times, and the reloader
+ * would rightly see no change.
+ */
+const replaceFile = (name: string, content: string) => {
+  const path = join(dir, name);
+  writeFileSync(path, content, { mode: 0o600 });
+  const later = new Date(Date.now() + 5000);
+  utimesSync(path, later, later);
+};
+
 describe('startCertificateReloader', () => {
   it('swaps in a replaced certificate through apply and tells onChange', () => {
     const tls = good();
@@ -244,8 +264,8 @@ describe('startCertificateReloader', () => {
       log: () => {},
       onChange
     });
-    writeFileSync(join(dir, 'cert.pem'), fixture('leaf2.crt') + fixture('intermediate.crt'));
-    writeFileSync(join(dir, 'key.pem'), fixture('leaf2.key'), { mode: 0o600 });
+    replaceFile('cert.pem', fixture('leaf2.crt') + fixture('intermediate.crt'));
+    replaceFile('key.pem', fixture('leaf2.key'));
     provider.poll();
     provider.poll(); // a change must look the same on two polls
     expect(apply).toHaveBeenCalledTimes(1);
@@ -267,7 +287,7 @@ describe('startCertificateReloader', () => {
       log,
       onChange: () => {}
     });
-    writeFileSync(join(dir, 'key.pem'), fixture('leaf2.key'), { mode: 0o600 });
+    replaceFile('key.pem', fixture('leaf2.key'));
     provider.poll();
     provider.poll();
     expect(apply).not.toHaveBeenCalled();
@@ -571,8 +591,8 @@ describe('the reloader, in the way it decides', () => {
     const tls = good();
     const cert = loadServingCertificate(tls)!;
     const signature = initialSignatureOf(tls);
-    writeFileSync(join(dir, 'cert.pem'), fixture('leaf2.crt') + fixture('intermediate.crt'));
-    writeFileSync(join(dir, 'key.pem'), fixture('leaf2.key'), { mode: 0o600 });
+    replaceFile('cert.pem', fixture('leaf2.crt') + fixture('intermediate.crt'));
+    replaceFile('key.pem', fixture('leaf2.key'));
     const apply = vi.fn();
     const provider = startCertificateReloader({
       tls,
@@ -620,11 +640,8 @@ describe('the reloader, in the way it decides', () => {
       log,
       onChange: () => {}
     });
-    writeFileSync(
-      join(dir, 'cert.pem'),
-      fixture('under-expired.crt') + fixture('expired-intermediate.crt')
-    );
-    writeFileSync(join(dir, 'key.pem'), fixture('under-expired.key'), { mode: 0o600 });
+    replaceFile('cert.pem', fixture('under-expired.crt') + fixture('expired-intermediate.crt'));
+    replaceFile('key.pem', fixture('under-expired.key'));
     provider.poll();
     provider.poll();
     expect(apply).not.toHaveBeenCalled();
