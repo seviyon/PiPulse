@@ -50,7 +50,7 @@ The original RPi-Monitor is a great idea that hasn't had a real release since 20
 
 | Layer | Choice |
 | --- | --- |
-| Runtime | Node.js >=22.13.0 (needed for built-in `node:sqlite` without a flag); the Docker image brings Node 24 |
+| Runtime | Node.js 26 (current LTS); the Docker image brings it, on Debian trixie |
 | Language | TypeScript, end to end |
 | Metrics collection | [`systeminformation`](https://systeminformation.io/) + Pi-specific shell-outs |
 | Storage | SQLite via built-in `node:sqlite` (`DatabaseSync`), WAL mode: no native module, no install step |

@@ -20,7 +20,7 @@ jobs:
     runs-on: ubuntu-26.04
     strategy:
       matrix:
-        node-version: [22.x, 24.x]
+        node-version: [26.x]
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -46,17 +46,10 @@ jobs:
       - name: Build
         run: npm run build
 
-      - name: Test
-        if: matrix.node-version != '22.x'
-        run: npm test
-
-      # One leg collects coverage (the Pi runs Node 22) so the suite is not run twice.
       - name: Test with coverage
-        if: matrix.node-version == '22.x'
         run: npm run test:coverage
 
       - name: Upload coverage to Codecov
-        if: matrix.node-version == '22.x'
         uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
@@ -78,7 +71,7 @@ jobs:
     # chown to another user, skip everywhere else).
     runs-on: ubuntu-26.04
     container:
-      image: node:22-bookworm-slim@sha256:c88745c2d38bc82ba20d2bdfdb18423b1d2b8968dbcfc6dbae140044ed14b31e
+      image: node:26-trixie-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e
       # The image is pulled before any step runs, so it logs in here (see the docker job).
       credentials:
         username: ${{ secrets.DOCKERHUB_USERNAME }}
@@ -156,8 +149,7 @@ jobs:
 
   e2e:
     timeout-minutes: 15
-    # The dashboard in Chromium against the real built server (Node 22 only: the Pi ships 22,
-    # and a second Node adds no browser coverage).
+    # The dashboard in Chromium against the real built server.
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -165,7 +157,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
-          node-version: 22.x
+          node-version: 26.x
           cache: 'npm'
           cache-dependency-path: |
             package-lock.json

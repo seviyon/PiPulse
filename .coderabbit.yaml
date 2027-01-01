@@ -24,7 +24,7 @@ reviews:
   path_instructions:
     - path: 'packages/*/src/**/*.ts'
       instructions: >
-        Node >=22.13, ESM, strict TypeScript. Flag `any`, unchecked type
+        Node >=26, ESM, strict TypeScript. Flag `any`, unchecked type
         assertions, floating promises and unhandled async errors. Core logic
         must stay behind small interfaces, not import Fastify, Preact or
         node:sqlite directly.

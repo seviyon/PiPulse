@@ -2,7 +2,7 @@
 
 Building, testing and running PiPulse from a checkout. Requirements and variables are in [Configuration](configuration.md).
 
-Requires **Node.js >=22.13.0** (for built-in `node:sqlite` support with no experimental flag).
+Requires **Node.js 26** or newer.
 
 ```bash
 git clone https://github.com/<your-username>/PiPulse.git

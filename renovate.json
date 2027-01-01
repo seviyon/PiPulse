@@ -29,17 +29,6 @@
       "enabled": false
     },
     {
-      "description": "The workflows and their containers run Node 22, the oldest supported line (engines >=22.13).",
-      "matchManagers": ["github-actions"],
-      "matchDepNames": ["node"],
-      "allowedVersions": "<23"
-    },
-    {
-      "description": "Types for the oldest supported Node (engines >=22.13), so nothing newer than Node 22 typechecks.",
-      "matchPackageNames": ["@types/node"],
-      "allowedVersions": "<23"
-    },
-    {
       "description": "Only updates that change what ships make a release: runtime dependencies (bundled into the app or the dashboard).",
       "matchDepTypes": ["dependencies"],
       "addLabels": ["release:patch"],

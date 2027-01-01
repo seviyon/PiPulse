@@ -27,7 +27,7 @@ A PR that changes `packaging/`, the Dockerfile, `compose.yaml` or a workflow als
 Do these once, before merging the Phase 6 PR.
 
 1. **Renovate.** Install the app at <https://github.com/apps/renovate> → _Configure_ → _Only select repositories_ → `PiPulse`. It opens an onboarding PR; merge it (it only confirms `renovate.json`).
-2. **Protect `main`.** Settings → Branches → add a rule for `main`: require a pull request, require status checks `build-and-test (22.x)`, `build-and-test (24.x)`, `shellcheck`, `packaging`, `docker` and `e2e`. Settings → General → _Allow auto-merge_ (Renovate merges through it, so only green PRs merge).
+2. **Protect `main`.** Settings → Branches → add a rule for `main`: require a pull request, require status checks `build-and-test (26.x)`, `shellcheck`, `packaging`, `docker` and `e2e`. Settings → General → _Allow auto-merge_ (Renovate merges through it, so only green PRs merge).
 3. **Labels.**
 
    ```bash
@@ -52,4 +52,3 @@ Do these once, before merging the Phase 6 PR.
 Renovate proposes it as a major update (it waits for review). Before merging:
 
 - add the line's end of security support to `NODE_SUPPORT_ENDS` in `packages/api/src/version.ts` (from <https://github.com/nodejs/Release>), so the About section and the startup log know it;
-- check `allowedVersions` in `renovate.json` still covers it;
