@@ -22,7 +22,6 @@ const generated = (extra: object = {}) => ({
   clock: 'synced',
   clockSynced: true,
   reload: { state: 'ok', lastAttempt: null, lastError: null },
-  inContainer: false,
   ca: {
     state: 'ok',
     subject: 'PiPulse CA io 0a1b2c',
@@ -91,21 +90,22 @@ describe('CertificateSection (generated)', () => {
     await show(generated());
     const text = root.textContent!;
     expect(text).toContain('CA SHA-256: CA:FE');
-    expect(text).toContain('sudo pipulse tls status');
+    expect(text).toContain('docker compose exec pipulse pipulse tls status');
     expect(text).toContain('DNS access: covered (io, io.local, localhost)');
     expect(text).toContain('IP access: not covered');
     expect(text).toMatch(/Certificate warning expected here: (yes|no)/);
-    expect(text).toContain('How to change scope: sudo pipulse tls new-ca --subnet <cidr>');
+    expect(text).toContain(
+      'How to change scope: docker compose run --rm pipulse-tls pipulse tls new-ca --subnet <cidr> --yes'
+    );
     expect(text).toContain('::1');
     expect(text).not.toContain('0:0:0:0:0:0:0:1');
     expect(text).toMatch(/Valid until .*2027/);
     expect(text).toMatch(/Renewal: checked .*not due/);
   });
 
-  it('shows a failing renewal and the Docker scope command in a container', async () => {
+  it('shows a failing renewal and the command to change the scope', async () => {
     await show(
       generated({
-        inContainer: true,
         renewal: {
           state: 'failing',
           lastAttempt: NOW,
@@ -117,6 +117,17 @@ describe('CertificateSection (generated)', () => {
     expect(root.textContent).toContain('Renewal failing: openssl req failed');
     expect(root.textContent).toContain(
       'docker compose run --rm pipulse-tls pipulse tls new-ca --subnet <cidr> --yes'
+    );
+  });
+
+  it('says when the renewal has not been checked yet', async () => {
+    await show(
+      generated({
+        renewal: { state: 'unknown', lastAttempt: null, result: null, reason: null }
+      })
+    );
+    expect(root.textContent).toContain(
+      'Renewal: not checked yet (the sidecar checks every 6 hours)'
     );
   });
 
@@ -154,8 +165,8 @@ describe('CertificateSection (generated)', () => {
     await vi.waitFor(() => expect(root.textContent).toContain('EF:01'));
   });
 
-  it('gives the Docker enable steps for legacy-http in a container', async () => {
-    await show({ mode: 'http', reason: 'state', stateMode: 'legacy-http', inContainer: true });
+  it('gives the enable command for legacy-http', async () => {
+    await show({ mode: 'http', reason: 'state', stateMode: 'legacy-http' });
     expect(root.textContent).toContain(
       'docker compose run --rm pipulse-tls pipulse tls enable --yes'
     );

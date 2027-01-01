@@ -156,11 +156,9 @@ export type TlsView =
       mode: 'http';
       reason: 'env' | 'state' | 'default';
       stateMode?: 'https' | 'legacy-http';
-      inContainer?: boolean;
     }
   | {
       mode: 'https';
-      inContainer?: boolean;
       source: 'operator' | 'generated';
       validity: 'valid' | 'expiring-soon' | 'expired' | 'not-yet-valid';
       notBefore: number;

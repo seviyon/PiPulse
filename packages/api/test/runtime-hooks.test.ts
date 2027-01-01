@@ -186,15 +186,7 @@ describe('what startServer prints once it listens', () => {
     expect(printed(log)).toContain(text);
   });
 
-  it('points at `pipulse tls enable` when HTTPS is prepared but not switched on', async () => {
-    await start({}, (config) => ({
-      ...config,
-      tls: { ...config.tls, modeReason: 'state', stateMode: 'legacy-http' }
-    }));
-    expect(printed(log)).toContain('[pipulse] HTTPS is ready: sudo pipulse tls enable');
-  });
-
-  it('points at the compose command in a container', async () => {
+  it('points at the compose command when HTTPS is prepared but not switched on', async () => {
     await start({}, (config) => ({
       ...config,
       inContainer: true,

@@ -231,8 +231,7 @@ export async function startServer(
           ...(config.tls.source?.kind === 'generated'
             ? { extras: readGeneratedExtras(config.tls.dir) }
             : {}),
-          ...(markerProblem ? { markerProblem } : {}),
-          inContainer: config.inContainer
+          ...(markerProblem ? { markerProblem } : {})
         }),
       version: config.version,
       node: config.node
@@ -335,9 +334,7 @@ export async function startServer(
       config.tls.modeReason === 'state'
     ) {
       console.log(
-        config.inContainer
-          ? '[pipulse] HTTPS is ready: docker compose run --rm pipulse-tls pipulse tls enable --yes, then docker compose restart pipulse'
-          : '[pipulse] HTTPS is ready: sudo pipulse tls enable'
+        '[pipulse] HTTPS is ready: docker compose run --rm pipulse-tls pipulse tls enable --yes, then docker compose restart pipulse'
       );
     }
     if (!certificate && config.auth.passwordHash) {

@@ -448,7 +448,7 @@ describe('parseOpensslVersion', () => {
   });
 
   it('says what it found, trimmed and cut at 60 characters', () => {
-    const prefix = 'PiPulse needs OpenSSL 1.1.1, 3.x or 4.x (sudo apt install openssl), found: ';
+    const prefix = 'PiPulse needs OpenSSL 1.1.1, 3.x or 4.x, found: ';
     expect(() => parseOpensslVersion('')).toThrow(new IssueError(`${prefix}nothing`));
     expect(() => parseOpensslVersion('  \n ')).toThrow(new IssueError(`${prefix}nothing`));
     expect(() => parseOpensslVersion('  LibreSSL 3.3.6\n')).toThrow(
@@ -470,9 +470,9 @@ describe('running openssl', () => {
     expect(call!.cwd).toBe('/');
   });
 
-  it('says where to install openssl when the program is missing', async () => {
+  it('says the program is missing when openssl is not there', async () => {
     await expect(opensslVersion('/nonexistent/dir/openssl')).rejects.toThrow(
-      new IssueError('/nonexistent/dir/openssl not found: sudo apt install openssl')
+      new IssueError('/nonexistent/dir/openssl not found')
     );
   });
 
@@ -724,7 +724,8 @@ describe('leaf dates against the CA', () => {
   });
 
   it('refuses at the very moment the CA ends, with the fix in the message', async () => {
-    const message = 'the CA has expired: make a new one with sudo pipulse tls new-ca';
+    const message =
+      'the CA has expired: make a new one with docker compose run --rm pipulse-tls pipulse tls new-ca';
     await expect(issueAt(ca.notAfter)).rejects.toThrow(new IssueError(message));
     await expect(issueAt(ca.notAfter + 1000)).rejects.toThrow(new IssueError(message));
   });

@@ -1,19 +1,10 @@
 import { X509Certificate } from 'node:crypto';
-import {
-  chmodSync,
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  rmSync,
-  statSync,
-  writeFileSync
-} from 'node:fs';
+import { chmodSync, existsSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { askYesNo, defaultContext, lockFor, main } from '../../src/cli.js';
 import { initChoosesMode } from '../../src/cli/cmd-init.js';
-import { asCaller } from '../../src/cli/cmd-export.js';
 import { readClock } from '../../src/settings/clock.js';
 import { collectStatus, formatStatus } from '../../src/cli/cmd-status.js';
 import { paths, readMeta, readState, writeState } from '../../src/ca/layout.js';
@@ -67,7 +58,6 @@ function operator(tls: string, overrides: Parameters<typeof testContext>[1] = {}
   const base = testContext(dir);
   return testContext(dir, {
     layout: { ...base.layout, tlsDir: tls, caRoot: tls },
-    defaultTlsDir: tls,
     env: {
       PIPULSE_TLS_DIR: tls,
       PIPULSE_TLS_CERT: cert,
@@ -172,18 +162,6 @@ describe('F3: names given to new-ca', () => {
   });
 });
 
-describe('F4: a folder PiPulse did not make is not re-owned', () => {
-  it('disable over an operator certificate leaves the folder mode alone', async () => {
-    const foreign = join(dir, 'ssl');
-    mkdirSync(foreign, { mode: 0o755 });
-    chmodSync(foreign, 0o755);
-    const run = operator(foreign, { defaultTlsDir: join(dir, 'not-this-one') });
-    expect(await main(['disable', '--yes'], run)).toBe(0);
-    expect(readState(run.layout)).toBe('legacy-http');
-    expect(statSync(foreign).mode & 0o7777).toBe(0o755);
-  });
-});
-
 describe('F6: end of input at a prompt', () => {
   it('answers no instead of leaving the command hanging', async () => {
     const input = new PassThrough();
@@ -227,21 +205,6 @@ describe('F8: a damaged state.json', () => {
   });
 });
 
-describe('F9: enable over an operator certificate that only fails verification', () => {
-  it('warns and stays on HTTPS, as the installer does', async () => {
-    const run = operator(join(dir, 'tls'), {
-      health: async () => ({
-        code: 2,
-        message: 'TLS verification failed: UNABLE_TO_GET_ISSUER_CERT'
-      })
-    });
-    expect(await main(['enable', '--yes'], run)).toBe(0);
-    expect(readState(run.layout)).toBe('https');
-    expect(run.restarts).toBe(1);
-    expect(run.errors.join('\n')).toContain('UNABLE_TO_GET_ISSUER_CERT');
-  });
-});
-
 describe('F10: a failure after the new CA is in place', () => {
   it('warns, still prints the new CA, and does not look like a failed rotation', async () => {
     twoBackups.restore(dir);
@@ -254,93 +217,6 @@ describe('F10: a failure after the new CA is in place', () => {
     expect(await main(['new-ca', '--yes', '--prune-oldest', target], failing)).toBe(0);
     expect(failing.errors.join('\n')).toMatch(/warning: .*disk trouble/);
     expect(failing.lines.join('\n')).toContain('CA SHA-256 fingerprint');
-  });
-});
-
-describe('F11: waits are measured on the monotonic clock', () => {
-  it('enable does not give up early when the wall clock steps forward during the health wait', async () => {
-    ioCa.restore(dir);
-    writeState(ctx.layout, 'legacy-http');
-    let calls = 0;
-    let mono = 0;
-    const run = testContext(dir, {
-      monotonic: () => mono,
-      sleep: async (ms) => {
-        mono += ms;
-      },
-      health: async () => {
-        calls++;
-        run.setNow(run.now() + DAY); // NTP steps the wall clock a day on every probe
-        return calls < 4 ? { code: 1, message: 'starting' } : { code: 0, message: 'healthy' };
-      }
-    });
-    expect(await main(['enable', '--yes'], run)).toBe(0);
-    expect(readState(run.layout)).toBe('https');
-  });
-});
-
-describe('F5: export-ca --out is written with the caller’s rights', () => {
-  const fake = () => {
-    const calls: string[] = [];
-    return {
-      calls,
-      proc: {
-        geteuid: () => 0,
-        getgroups: () => [0, 4],
-        setgroups: (g: number[]) => calls.push(`groups ${g.join(',')}`),
-        setegid: (g: number) => calls.push(`egid ${g}`),
-        seteuid: (u: number) => calls.push(`euid ${u}`)
-      }
-    };
-  };
-
-  it('drops to SUDO_UID/SUDO_GID (and its own groups) around the work, then returns to root', () => {
-    const { calls, proc } = fake();
-    const result = asCaller(
-      { SUDO_UID: '1000', SUDO_GID: '1001' },
-      () => {
-        calls.push('work');
-        return 7;
-      },
-      proc
-    );
-    expect(result).toBe(7);
-    expect(calls).toEqual([
-      'groups 1001',
-      'egid 1001',
-      'euid 1000',
-      'work',
-      'euid 0',
-      'egid 0',
-      'groups 0,4'
-    ]);
-  });
-
-  it('returns to root when the work throws', () => {
-    const { calls, proc } = fake();
-    expect(() =>
-      asCaller(
-        { SUDO_UID: '1000', SUDO_GID: '1000' },
-        () => {
-          throw new Error('boom');
-        },
-        proc
-      )
-    ).toThrow('boom');
-    expect(calls.slice(-3)).toEqual(['euid 0', 'egid 0', 'groups 0,4']);
-  });
-
-  it('does nothing without sudo, for root’s own uid, or when not root', () => {
-    for (const [env, euid] of [
-      [{}, 0],
-      [{ SUDO_UID: '0', SUDO_GID: '0' }, 0],
-      [{ SUDO_UID: '1000', SUDO_GID: '1000' }, 1000],
-      [{ SUDO_UID: 'abc', SUDO_GID: '1' }, 0]
-    ] as const) {
-      const { calls, proc } = fake();
-      asCaller(env, () => calls.push('work'), { ...proc, geteuid: () => euid });
-      expect(calls).toEqual(['work']);
-    }
   });
 });
 
@@ -364,11 +240,6 @@ describe('lockFor with init --mode', () => {
       create: true
     });
     expect(lockFor('init', operator(join(dir, 'tls')), [])).toBeUndefined();
-  });
-
-  it('does not lock, or make the folder, when the TLS folder is refused', () => {
-    const refused = testContext(dir, { defaultTlsDir: join(dir, 'elsewhere') });
-    expect(lockFor('init', refused, ['--mode', 'auto'])).toBeUndefined();
   });
 
   it('locks in the default folder', () => {
@@ -402,31 +273,15 @@ describe('lockFor with init --mode', () => {
     }
     expect(lockFor('enable', op, ['--mode=auto'])).toEqual({ create: true });
   });
-
-  it('keeps the refused-folder rule for the = spelling', () => {
-    const refused = testContext(dir, { defaultTlsDir: join(dir, 'elsewhere') });
-    expect(lockFor('init', refused, ['--mode=auto'])).toBeUndefined();
-  });
 });
 
 describe('remaining branches of the review fixes', () => {
   it('an operator folder that does not exist yet is made (and only made)', async () => {
     const foreign = join(dir, 'made-for-state');
-    const run = operator(foreign, { defaultTlsDir: join(dir, 'not-this-one') });
+    const run = operator(foreign);
     expect(await main(['disable', '--yes'], run)).toBe(0);
     expect(statSync(foreign).isDirectory()).toBe(true);
     expect(readState(run.layout)).toBe('legacy-http');
-  });
-
-  it('asCaller keeps root’s groups as [0] when the platform cannot list them', () => {
-    const calls: string[] = [];
-    asCaller({ SUDO_UID: '1000', SUDO_GID: '1000' }, () => undefined, {
-      geteuid: () => 0,
-      setgroups: (g) => calls.push(`groups ${g.join(',')}`),
-      setegid: () => undefined,
-      seteuid: () => undefined
-    });
-    expect(calls.at(-1)).toBe('groups 0');
   });
 
   it('export-ca --out says when the file exists, or the folder is missing', async () => {

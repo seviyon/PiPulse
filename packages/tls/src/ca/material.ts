@@ -1,3 +1,4 @@
+import { sidecarTls } from '../common/commands.js';
 import { createPrivateKey, randomBytes, X509Certificate } from 'node:crypto';
 import { lstatSync, readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
@@ -92,8 +93,8 @@ export const isOwnerProblem = (problem: string) =>
 
 export const recoveryHint = (layout: Layout, problem?: string) =>
   problem !== undefined && isOwnerProblem(problem)
-    ? `the CA files belong to another user or group: sudo chown -R ${layout.uid}:${layout.privateGid} ${paths(layout).caDir} (no new CA is needed, and nothing has to be trusted again)`
-    : `restore a backup (sudo pipulse tls restore-ca <ca.old-…>) or move ${paths(layout).caDir} aside and run sudo pipulse tls init to make a new CA (every browser must then trust the new one)`;
+    ? `the CA files belong to another user or group: docker compose run --rm --entrypoint sh pipulse-tls-init -c 'chown -R ${layout.uid}:${layout.privateGid} ${paths(layout).caDir}' (no new CA is needed, and nothing has to be trusted again)`
+    : `restore a backup (${sidecarTls('restore-ca <ca.old-…>')}) or move ${paths(layout).caDir} aside and restart the sidecar (docker compose restart pipulse-tls) to make a new CA (every browser must then trust the new one)`;
 
 /**
  * Whether `path` is there: true, false (ENOENT only), or the error's one-line

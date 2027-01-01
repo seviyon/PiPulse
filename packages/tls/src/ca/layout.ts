@@ -1,3 +1,4 @@
+import { sidecarTls } from '../common/commands.js';
 import { X509Certificate } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
@@ -71,7 +72,7 @@ export function layoutFrom(
 ): Layout {
   const tlsDir = env['PIPULSE_TLS_DIR']?.trim() || DEFAULT_TLS_DIR;
   const caRoot = env['PIPULSE_TLS_CA_DIR']?.trim() || tlsDir;
-  // Run as root through sudo, a relative path would resolve against the caller's directory.
+  // A relative path would resolve against the caller's directory.
   for (const [setting, value] of [
     ['PIPULSE_TLS_DIR', tlsDir],
     ['PIPULSE_TLS_CA_DIR', caRoot]
@@ -291,7 +292,7 @@ export function readState(layout: Layout): StateMode | undefined {
   } catch (error) {
     // A half-written or hand-edited file: say where it is and how to get out.
     throw new Error(
-      `${path} is damaged (${(error as Error).message.replace(/^state\.json:? ?/, '')}); delete it, or run sudo pipulse tls enable / disable, which replace it`,
+      `${path} is damaged (${(error as Error).message.replace(/^state\.json:? ?/, '')}); delete it, or run ${sidecarTls('enable')} (or disable), which replaces it`,
       { cause: error }
     );
   }

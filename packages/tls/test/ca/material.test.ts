@@ -305,7 +305,7 @@ describe('checkCa', () => {
       ]) {
         expect(isOwnerProblem(problem)).toBe(true);
         expect(recoveryHint(layout, problem)).toBe(
-          `the CA files belong to another user or group: sudo chown -R 0:0 ${caDir} (no new CA is needed, and nothing has to be trusted again)`
+          `the CA files belong to another user or group: docker compose run --rm --entrypoint sh pipulse-tls-init -c 'chown -R 0:0 ${caDir}' (no new CA is needed, and nothing has to be trusted again)`
         );
       }
       for (const problem of [

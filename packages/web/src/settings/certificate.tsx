@@ -43,17 +43,9 @@ function HttpBody({ tls, signIn }: { tls: Http | undefined; signIn: boolean }) {
       )}
       {tls?.reason === 'state' && tls.stateMode === 'legacy-http' && (
         <p>
-          HTTPS is ready:{' '}
-          {tls.inContainer ? (
-            <>
-              run <code>docker compose run --rm pipulse-tls pipulse tls enable --yes</code>, then{' '}
-              <code>docker compose restart pipulse</code>.
-            </>
-          ) : (
-            <>
-              run <code>sudo pipulse tls enable</code> on the Pi.
-            </>
-          )}
+          HTTPS is ready: run{' '}
+          <code>docker compose run --rm pipulse-tls pipulse tls enable --yes</code>, then{' '}
+          <code>docker compose restart pipulse</code>.
         </p>
       )}
     </>
@@ -69,9 +61,7 @@ export function warningExpected(host: string, sans: { dns: string[]; ip: string[
 
 function Coverage({ tls }: { tls: Https }) {
   const coverage = tls.coverage!;
-  const change = tls.inContainer
-    ? 'docker compose run --rm pipulse-tls pipulse tls new-ca --subnet <cidr> --yes'
-    : 'sudo pipulse tls new-ca --subnet <cidr>';
+  const change = 'docker compose run --rm pipulse-tls pipulse tls new-ca --subnet <cidr> --yes';
   const expected = warningExpected(location.hostname, tls.sans);
   return (
     <>
@@ -98,7 +88,7 @@ function renewalText(r: NonNullable<Https['renewal']>): string {
     return `Renewal failing: ${r.reason ?? 'see pipulse tls status'} (the current certificate stays in use)`;
   if (r.state === 'waiting-clock') return 'Renewal waiting for the clock to synchronize';
   if (r.state === 'unknown' || r.lastAttempt === null)
-    return 'Renewal: not checked yet (the hourly timer runs soon)';
+    return 'Renewal: not checked yet (the sidecar checks every 6 hours)';
   return `Renewal: checked ${formatDateYear(r.lastAttempt)}, ${r.result === 'renewed' ? 'renewed' : 'not due'}`;
 }
 
@@ -129,14 +119,9 @@ function HttpsBody({ tls, now }: { tls: Https; now: number }) {
           CA SHA-256: <code class="fingerprint">{tls.caFingerprint}</code>
           <br />
           Before trusting this CA on a device, compare this with{' '}
-          <code>sudo pipulse tls status</code>
-          {tls.inContainer ? (
-            <>
-              {' '}
-              (or <code>docker compose logs pipulse-tls</code>)
-            </>
-          ) : null}{' '}
-          on the Pi itself: this page can't vouch for itself.
+          <code>docker compose exec pipulse pipulse tls status</code> (or{' '}
+          <code>docker compose logs pipulse-tls</code>) on the Pi itself: this page can't vouch for
+          itself.
         </p>
       )}
       {tls.ca?.state === 'transitional' && (

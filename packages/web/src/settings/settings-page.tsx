@@ -159,10 +159,13 @@ export function SettingsPage({
           <div class="note">
             <p>
               Editing is off: no admin password is configured. To turn it on, run{' '}
-              <code>pipulse hash-password</code> (from a source checkout,{' '}
-              <code>node packages/api/dist/hash-password.js</code>), save its output to a file only
-              PiPulse can read, set <code>PIPULSE_ADMIN_PASSWORD_HASH_FILE</code> to that file in{' '}
-              <code>/etc/pipulse/pipulse.env</code> and restart PiPulse.
+              <code>
+                docker compose exec -T pipulse pipulse hash-password &gt; config/admin.hash
+              </code>
+              , type the password, make the file readable by user 999, set{' '}
+              <code>PIPULSE_ADMIN_PASSWORD_HASH_FILE=/etc/pipulse/admin.hash</code> in{' '}
+              <code>pipulse.env</code> next to <code>compose.yaml</code> and run{' '}
+              <code>docker compose up -d</code>.
             </p>
           </div>
         )}

@@ -29,8 +29,7 @@ export function parseEnvFile(text: string): Record<string, string> {
 /**
  * The settings the CLI acts on: the process environment (systemd already
  * loaded pipulse.env into the renew unit; Docker's env_file does the same),
- * falling back to pipulse.env for anything unset (sudo resets the
- * environment of an interactive `sudo pipulse tls …`).
+ * falling back to pipulse.env for anything unset (`docker compose exec` and `run` may not have it).
  */
 export function settingsEnv(
   env: NodeJS.ProcessEnv,

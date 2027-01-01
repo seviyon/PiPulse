@@ -28,12 +28,8 @@ describe('defaultContext', () => {
     expect(() => ctx.layout).toThrow(/must be an absolute path/);
   });
 
-  it('knows whether it runs in a container and as root', () => {
-    vi.stubEnv('PIPULSE_IN_CONTAINER', 'true');
-    expect(defaultContext().inContainer).toBe(true);
-    vi.stubEnv('PIPULSE_IN_CONTAINER', 'false');
+  it('knows whether it runs as root', () => {
     const ctx = defaultContext();
-    expect(ctx.inContainer).toBe(false);
     expect(ctx.isRoot).toBe(process.getuid?.() === 0);
   });
 
@@ -75,10 +71,6 @@ describe('defaultContext', () => {
     expect(defaultContext().clock(undefined).synced).toBe(true);
     vi.stubEnv('PIPULSE_TLS_CLOCK', '');
     expect(defaultContext().clock(undefined).synced).toBe(false);
-  });
-
-  it('fails the restart when systemctl is not there (the command then says so)', async () => {
-    await expect(defaultContext().restart()).rejects.toBeDefined();
   });
 
   it('loads the health check only when asked', async () => {

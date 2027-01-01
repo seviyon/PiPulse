@@ -43,8 +43,7 @@ describe('tlsView', () => {
     ).toEqual({
       mode: 'http',
       reason: 'state',
-      stateMode: 'legacy-http',
-      inContainer: false
+      stateMode: 'legacy-http'
     });
   });
 

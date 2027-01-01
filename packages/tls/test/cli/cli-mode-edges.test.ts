@@ -44,7 +44,7 @@ describe('enable, refusals before anything changes', () => {
     const run = testContext(dir);
     expect(await main(['enable', '--yes'], run)).toBe(1);
     expect(errors(run)).toContain(
-      'the certificate is not usable (missing): run sudo pipulse tls renew --force'
+      'the certificate is not usable (missing): run docker compose run --rm pipulse-tls pipulse tls renew --force'
     );
   });
 
@@ -85,7 +85,6 @@ describe('a settings value that blocks the switch', () => {
     expect(await main(['enable', '--yes'], run)).toBe(1);
     expect(errors(run)).toContain('not switching: PIPULSE_TLS must be "on" or "off"');
     expect(readState(run.layout)).toBe('legacy-http');
-    expect(run.restarts).toBe(0);
   });
 
   it('is reported for an install already on https whose settings are unreadable', async () => {
@@ -108,24 +107,6 @@ describe('a settings value that blocks the switch', () => {
   });
 });
 
-describe('a switch whose rollback also fails', () => {
-  it('says the restart failed both times, then reports the result of the check', async () => {
-    initialised.restore(dir);
-    writeState(ctx.layout, 'legacy-http');
-    const run = testContext(dir, {
-      restart: async () => {
-        throw new Error('systemctl is not answering');
-      }
-    });
-    expect(await main(['enable', '--yes'], run)).toBe(1);
-    const text = errors(run);
-    expect(text).toContain('restart failed: systemctl is not answering');
-    expect(text).toContain('putting legacy-http back');
-    expect(text).toContain('back on legacy-http, which is healthy');
-    expect(readState(run.layout)).toBe('legacy-http');
-  });
-});
-
 describe('disable', () => {
   beforeEach(async () => {
     initialised.restore(dir);
@@ -137,14 +118,42 @@ describe('disable', () => {
     expect(await main(['disable'], run)).toBe(1);
     expect(errors(run)).toContain('nothing changed');
     expect(readState(run.layout)).toBe('https');
-    expect(run.restarts).toBe(0);
+  });
+});
+
+describe('a switch that cannot be taken back', () => {
+  beforeEach(async () => {
+    initialised.restore(dir);
   });
 
-  it('in a container writes the state and does not claim a restart happened', async () => {
-    const run = testContext(dir, { inContainer: true });
-    expect(await main(['disable', '--yes'], run)).toBe(0);
-    expect(readState(run.layout)).toBe('legacy-http');
-    expect(run.lines.join('\n')).not.toContain('HTTPS is off:');
-    expect(run.lines.join('\n')).toContain('restart the server container');
+  // The folder turns read-only right after the new state.json lands, so putting it back fails.
+  it.each([
+    ['https', 'enable'],
+    ['legacy-http', 'disable']
+  ] as const)('says to run it again when %s was there before', async (previous, command) => {
+    if (process.getuid?.() === 0) return;
+    writeState(ctx.layout, previous);
+    const run = testContext(dir, {
+      hook: (point) => {
+        if (point === 'fsync-dir') chmodSync(dir, 0o500);
+      }
+    });
+    run.env['PIPULSE_TLS'] = 'maybe';
+    try {
+      expect(await main(['enable', '--yes'], run)).toBe(1);
+    } finally {
+      chmodSync(dir, 0o700);
+    }
+    expect(errors(run)).toContain('could NOT put state.json back');
+    expect(errors(run)).toContain(`run docker compose run --rm pipulse-tls pipulse tls ${command}`);
+  });
+
+  it('disable also fails, and puts the mode back, when the settings would not resolve to it', async () => {
+    writeState(ctx.layout, 'https');
+    const run = testContext(dir);
+    run.env['PIPULSE_TLS'] = 'maybe';
+    expect(await main(['disable', '--yes'], run)).toBe(1);
+    expect(errors(run)).toContain('not switching: ');
+    expect(readState(run.layout)).toBe('https');
   });
 });

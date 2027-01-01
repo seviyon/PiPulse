@@ -7,7 +7,6 @@ export const NOW = Date.now();
 export type TestContext = Context & {
   lines: string[];
   errors: string[];
-  restarts: number;
   setNow(value: number): void;
 };
 
@@ -40,19 +39,13 @@ export function testContext(dir: string, overrides: Partial<Context> = {}): Test
     err: (line) => {
       ctx.errors.push(line);
     },
-    restart: async () => {
-      ctx.restarts++;
-    },
     health: async () => ({ code: 0, message: 'healthy' }),
     sleep: async (ms) => {
       t += ms;
     },
-    inContainer: false,
-    defaultTlsDir: dir,
     lockWaitMs: 0,
     lines: [],
     errors: [],
-    restarts: 0,
     setNow: (value) => {
       t = value;
     },

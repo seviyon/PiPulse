@@ -211,7 +211,7 @@ describe('Config', () => {
     expect(
       isConfig({
         ...config,
-        tls: { mode: 'http', reason: 'state', stateMode: 'legacy-http', inContainer: true }
+        tls: { mode: 'http', reason: 'state', stateMode: 'legacy-http' }
       })
     ).toBe(true);
     expect(isConfig({ ...config, tls: { ...tlsHttps, ca: { state: 'transitional' } } })).toBe(true);
@@ -521,7 +521,6 @@ describe('every member of every enum is accepted, and every nested field is chec
       expect(withTls({ mode: 'http', reason: 'env', stateMode })).toBe(true);
     }
     expect(withTls({ mode: 'http', reason: 'env', stateMode: 'bogus' })).toBe(false);
-    expect(withTls({ mode: 'http', reason: 'env', inContainer: 'yes' })).toBe(false);
     expect(withTls({ mode: 'http' })).toBe(false);
     // The mode alone decides which view it is: a full https document is not one under another mode.
     expect(withTls({ ...clone(tlsHttps), mode: 'ftp' })).toBe(false);

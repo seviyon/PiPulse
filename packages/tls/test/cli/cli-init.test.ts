@@ -174,6 +174,19 @@ describe('init', () => {
     expect(await main(['init'], again)).toBe(0);
     expect(leafCert().fingerprint256).not.toBe(before);
   });
+
+  it('never widens an existing CA: a different subnet only warns, with the command to use', async () => {
+    initialised.restore(dir);
+    const again = testContext(dir);
+    expect(await main(['init', '--subnet', '10.0.0.0/24', '--yes'], again)).toBe(0);
+    expect(again.errors.join('\n')).toContain(
+      'the CA already exists with IP scope [none]; init never replaces a CA. To change the scope: docker compose run --rm pipulse-tls pipulse tls new-ca --subnet'
+    );
+    expect(await main(['new-ca', '--subnet', '192.168.1.0/24', '--yes'], testContext(dir))).toBe(0);
+    const third = testContext(dir);
+    expect(await main(['init', '--subnet', '10.0.0.0/24', '--yes'], third)).toBe(0);
+    expect(third.errors.join('\n')).toContain('with IP scope [192.168.1.0/24]');
+  });
 });
 
 describe('renew', () => {
@@ -181,7 +194,7 @@ describe('renew', () => {
 
   it('without a CA says how to make one and records nothing', async () => {
     expect(await main(['renew'], ctx)).toBe(0);
-    expect(ctx.lines.join('\n')).toContain('sudo pipulse tls init');
+    expect(ctx.lines.join('\n')).toContain('docker compose run --rm pipulse-tls pipulse tls init');
     expect(status()).toBeUndefined();
   });
 
@@ -244,7 +257,7 @@ describe('renew', () => {
     late.setNow(late.now() + 3_600_000);
     expect(await main(['renew'], late)).toBe(0);
     expect(status()).toMatchObject({ result: 'not-due' });
-    expect(status()?.reason).toContain('sudo pipulse tls new-ca');
+    expect(status()?.reason).toContain('docker compose run --rm pipulse-tls pipulse tls new-ca');
     expect(leafCert().fingerprint256).toBe(fingerprint);
   });
 
@@ -261,7 +274,7 @@ describe('renew', () => {
   it('a legacy-http install with no CA is "not set up", never a failure (the hourly timer runs everywhere)', async () => {
     writeState(ctx.layout, 'legacy-http');
     expect(await main(['renew'], ctx)).toBe(0);
-    expect(ctx.lines.join('\n')).toContain('sudo pipulse tls init');
+    expect(ctx.lines.join('\n')).toContain('docker compose run --rm pipulse-tls pipulse tls init');
     expect(status()).toBeUndefined();
   });
 
@@ -296,7 +309,7 @@ describe('a missing or wrong openssl', () => {
   it('init says so by name and makes nothing', async () => {
     const run = testContext(dir, { openssl: '/nonexistent/openssl' });
     expect(await main(['init'], run)).toBe(1);
-    expect(run.errors.join('\n')).toMatch(/openssl not found: sudo apt install openssl/);
+    expect(run.errors.join('\n')).toMatch(/openssl not found/);
     expect(existsSync(paths(run.layout).caDir)).toBe(false);
   });
   it('renew records the failure by name and keeps the certificate', async () => {
@@ -309,68 +322,6 @@ describe('a missing or wrong openssl', () => {
       reason: expect.stringContaining('openssl not found')
     });
     expect(readFileSync(paths(ctx.layout).bundle, 'utf8')).toBe(before);
-  });
-});
-
-describe('the TLS folder on a native install (ruling R15)', () => {
-  // The temp folder stands in for a non-default PIPULSE_TLS_DIR: the default is /etc/pipulse/tls.
-  // A second temp folder plays the default one (/etc/pipulse/tls).
-  const native = (overrides = {}) => {
-    mkdirSync(join(dir, 'default'), { recursive: true });
-    return testContext(dir, { defaultTlsDir: join(dir, 'default'), ...overrides });
-  };
-
-  it('refuses init, new-ca, restore-ca and enable, naming the setting and the reason', async () => {
-    for (const command of [
-      ['init'],
-      ['new-ca', '--yes'],
-      ['restore-ca', 'ca.old-20260101T000000Z', '--yes'],
-      ['enable', '--yes']
-    ]) {
-      const run = native();
-      expect(await main(command, run)).toBe(1);
-      expect(run.errors.join('\n')).toMatch(
-        /PIPULSE_TLS_DIR=.*the one folder the renewal service may write/
-      );
-    }
-    expect(existsSync(paths(ctx.layout).caDir)).toBe(false);
-  });
-
-  it('renew records the refusal in the default folder, and exits non-zero even when it can’t', async () => {
-    const renewal = native();
-    expect(await main(['renew'], renewal)).toBe(1);
-    expect(readRenewStatus(join(dir, 'default', 'renew-status.json'))).toMatchObject({
-      result: 'failed',
-      reason: expect.stringContaining('PIPULSE_TLS_DIR')
-    });
-    expect(readRenewStatus(paths(ctx.layout).renewStatus)).toBeUndefined();
-    const nowhere = testContext(dir, { defaultTlsDir: join(dir, 'no-such-folder') });
-    expect(await main(['renew'], nowhere)).toBe(1);
-    expect(nowhere.errors.join('\n')).toMatch(
-      /could not record the failure[\s\S]*renewal failed: PIPULSE_TLS_DIR=/
-    );
-  });
-
-  it('refuses a separate CA folder natively', async () => {
-    const run = native({ defaultTlsDir: dir });
-    run.layout = { ...run.layout, caRoot: join(dir, 'elsewhere') };
-    expect(await main(['init'], run)).toBe(1);
-    expect(run.errors.join('\n')).toContain('PIPULSE_TLS_CA_DIR');
-  });
-
-  it('allows any folder in a container, and never cares with an operator certificate', async () => {
-    expect(await main(['init'], native({ inContainer: true }))).toBe(0);
-    const operator = native();
-    operator.env['PIPULSE_TLS_CERT'] = '/x/cert.pem';
-    operator.env['PIPULSE_TLS_KEY'] = '/x/key.pem';
-    expect(await main(['renew'], operator)).toBe(0);
-    expect(await main(['init'], operator)).toBe(0);
-  });
-
-  it('status names the problem', async () => {
-    const run = native();
-    await main(['status'], run);
-    expect(run.lines.join('\n')).toMatch(/problem: PIPULSE_TLS_DIR=/);
   });
 });
 
@@ -444,7 +395,9 @@ describe('init --mode auto', () => {
     expect(await main(['init', '--mode', 'auto', '--yes'], withDb(ctx))).toBe(0);
     expect(readState(ctx.layout)).toBe('legacy-http');
     expect(readMeta(ctx.layout)!.constraints.subnets).toEqual(['192.168.1.0/24']);
-    expect(ctx.lines.join('\n')).toContain('sudo pipulse tls enable');
+    expect(ctx.lines.join('\n')).toContain(
+      'docker compose run --rm pipulse-tls pipulse tls enable'
+    );
   });
 
   it('an upgrade with an operator certificate does not say HTTPS is "not switched on"', async () => {
@@ -519,7 +472,7 @@ describe('a CA whose files belong to another owner is never used', () => {
     expect(readRenewStatus(paths(foreign.layout).renewStatus)?.result).toBe('failed');
     // ...and says how to put it right, where a new CA is not the answer.
     expect(foreign.errors.join('\n')).toContain(
-      'the CA files belong to another user or group: sudo chown -R'
+      "the CA files belong to another user or group: docker compose run --rm --entrypoint sh pipulse-tls-init -c 'chown -R"
     );
     expect(foreign.errors.join('\n')).not.toContain('restore a backup');
   });
