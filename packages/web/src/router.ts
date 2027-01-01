@@ -12,11 +12,7 @@ export const RANGES = [
 export type RangeId = (typeof RANGES)[number]['id'];
 
 export type Route =
-  | { page: 'now' }
-  | { page: 'history'; range: RangeId }
-  | { page: 'alerts' }
-  | { page: 'updates' }
-  | { page: 'settings' };
+  { page: 'now' } | { page: 'history'; range: RangeId } | { page: 'alerts' } | { page: 'settings' };
 
 const DEFAULT_RANGE: RangeId = '24h';
 
@@ -27,12 +23,11 @@ function isRange(value: string | null): value is RangeId {
 /**
  * Hash routes, so any view can be bookmarked and the API server needs no
  * page routes: "#/" is the live dashboard, "#/history?range=7d" history,
- * "#/alerts" the alerts page, "#/updates" the updates page, "#/settings" settings.
+ * "#/alerts" the alerts page, "#/settings" settings.
  */
 export function parseRoute(hash: string): Route {
   const [path, query = ''] = hash.replace(/^#/, '').split('?');
   if (path === '/alerts') return { page: 'alerts' };
-  if (path === '/updates') return { page: 'updates' };
   if (path === '/settings') return { page: 'settings' };
   if (path !== '/history') return { page: 'now' };
   const range = new URLSearchParams(query).get('range');
@@ -42,7 +37,6 @@ export function parseRoute(hash: string): Route {
 export function routeHash(route: Route): string {
   if (route.page === 'history') return `#/history?range=${route.range}`;
   if (route.page === 'settings') return '#/settings';
-  if (route.page === 'updates') return '#/updates';
   return route.page === 'alerts' ? '#/alerts' : '#/';
 }
 

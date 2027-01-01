@@ -49,7 +49,6 @@ import {
   loadServingCertificate,
   startCertificateReloader
 } from './tls-runtime.js';
-import { createUpdates } from './updates.js';
 
 /** How long shutdown waits for in-flight sensor reads before giving up on them. */
 export const SHUTDOWN_TIMEOUT_MS = 5000;
@@ -72,7 +71,6 @@ export interface RunningServer {
 interface Parts {
   db: PiPulseDb;
   notifications?: Notifications;
-  updates?: ReturnType<typeof createUpdates>;
   app?: FastifyInstance;
   provider?: CertificateProvider;
   housekeeping?: ReturnType<typeof startHousekeeping>;
@@ -84,7 +82,6 @@ async function stopParts(parts: Parts, shutdownTimeoutMs: number): Promise<{ dra
   parts.provider?.stop();
   parts.housekeeping?.stop();
   parts.alerts?.stop();
-  parts.updates?.stop();
   const [, drained] = await Promise.all([
     parts.app?.close(),
     parts.scheduler?.stop(shutdownTimeoutMs) ?? true,
@@ -201,14 +198,6 @@ export async function startServer(
       provider: () => tls.provider,
       warn: (message) => console.warn(`[pipulse] ${message}`)
     });
-    // What `apt-get upgrade` would do, checked 2 minutes after start and every 6 hours (nothing in a container).
-    const updates = createUpdates({
-      inContainer: config.inContainer,
-      onError: (error) =>
-        console.error(`updates check failed: ${(error as Error).message.split('\n')[0]}`)
-    });
-    parts.updates = updates;
-
     const app = buildServer(db, {
       live,
       // readDeviceInfo reads the process's own name; the host's (mounted) one wins, as for the certificate.
@@ -234,7 +223,6 @@ export async function startServer(
       },
       settings: { getRetention, metrics, rawAtLeast: () => longestLookBack(rulesInForce()) },
       notify: notifications,
-      updates,
       health,
       ...(certificate ? { https: { key: certificate.key, cert: certificate.cert } } : {}),
       ...(config.hstsSeconds !== undefined ? { hstsSeconds: config.hstsSeconds } : {}),
@@ -361,7 +349,6 @@ export async function startServer(
       console.warn(
         `[pipulse] Node ${config.node.line} no longer gets security fixes (since ${config.node.supportEnds})`
       );
-    updates.start();
 
     let stopping: Promise<{ drained: boolean }> | undefined;
     return {

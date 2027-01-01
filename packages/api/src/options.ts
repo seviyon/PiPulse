@@ -7,7 +7,6 @@ import type { Feed, LiveFeed } from './feed.js';
 import type { Health } from './health.js';
 import type { SettingsOptions } from './settings-routes.js';
 import type { TlsView } from './tls-status.js';
-import type { Updates } from './updates.js';
 import type { NodeSupport } from './version.js';
 
 /** What the API exposes about each collector plugin via /api/config. */
@@ -99,6 +98,4 @@ export interface ServerOptions {
   tls?: () => TlsView;
   /** Webhook delivery status, served read-only at /api/notify. */
   notify?: { status(): WebhookStatus[] };
-  /** What `apt-get upgrade` would do (GET /api/updates); omitted = "not available here". */
-  updates?: Updates;
 }

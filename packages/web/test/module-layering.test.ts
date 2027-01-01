@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 const SRC = fileURLToPath(new URL('../src/', import.meta.url));
-const AREAS = ['now', 'history', 'alerts', 'settings', 'updates'];
+const AREAS = ['now', 'history', 'alerts', 'settings'];
 const FOLDERS = ['core', ...AREAS];
 /** The shell's two roots: nothing below them may import them (that would be a cycle). */
 const SHELL_ROOTS = ['app.tsx', 'main.tsx'];

@@ -9,8 +9,6 @@ import {
 } from './core/store.js';
 import { AlertsPage } from './alerts/alerts-page.js';
 import { SettingsPage } from './settings/settings-page.js';
-import { UpdatesPage } from './updates/updates-page.js';
-import { waitingCount } from './updates/updates.js';
 import {
   authEvents,
   getJson,
@@ -31,8 +29,8 @@ import { historyOnly } from './history/history.js';
 import { routeHash, useRoute } from './router.js';
 import { StatusIcon } from './core/status-icon.js';
 import { Tile } from './now/tile.js';
-import type { Alert, Config, DeviceInfo, Rule, Sample, UpdatesView } from './core/types.js';
-import { anything, isConfig, isSamples, isUpdatesView } from './core/guards.js';
+import type { Alert, Config, DeviceInfo, Rule, Sample } from './core/types.js';
+import { anything, isConfig, isSamples } from './core/guards.js';
 
 /** Node's process.platform values, as people say them. */
 const platformNames: Record<string, string> = {
@@ -110,8 +108,6 @@ function ConnectionLine({
 
 export function App() {
   const [config, setConfig] = useState<Config>();
-  /** What `apt-get upgrade` would do (GET /api/updates); undefined until loaded or on an older server. */
-  const [updates, setUpdates] = useState<UpdatesView>();
   const [session, setSession] = useState<Session>(NO_SESSION);
   /** Reads need a sign-in and there is no session: show only the form. */
   const [needSignIn, setNeedSignIn] = useState(false);
@@ -218,24 +214,6 @@ export function App() {
     if (config) document.title = `${config.device.hostname} – PiPulse`;
   }, [config]);
 
-  // Updates waiting: read once the config is in, then every 10 minutes (the server checks every 6 hours).
-  // An older server has no /api/updates and simply shows no tab content.
-  useEffect(() => {
-    if (!config) return;
-    const load = () => {
-      void getJson<UpdatesView>('/api/updates', isUpdatesView).then(
-        setUpdates,
-        (error: unknown) => {
-          // With a password set the list needs a session: signed out, show none (and say why on the tab).
-          if (error instanceof HttpError && error.status === 401) setUpdates(undefined);
-        }
-      );
-    };
-    load();
-    const timer = setInterval(load, 10 * 60_000);
-    return () => clearInterval(timer);
-  }, [config, session.signedIn]);
-
   useEffect(() => {
     if (!config) return;
     // Loaded up front, not on the first 'live', so tiles fill even when the
@@ -321,7 +299,6 @@ export function App() {
   const rules = liveRules ?? config.rules ?? [];
   const loud = unacknowledged(openAlerts);
   const worstOpen = worstAlert(loud);
-  const waiting = waitingCount(updates);
 
   return (
     <main class="page">
@@ -380,14 +357,6 @@ export function App() {
           )}
         </a>
         <a
-          href={routeHash({ page: 'updates' })}
-          aria-current={route.page === 'updates' ? 'page' : undefined}
-          aria-label={waiting > 0 ? `Updates, ${waiting} waiting` : undefined}
-        >
-          Updates
-          {waiting > 0 && <span class="badge">{waiting}</span>}
-        </a>
-        <a
           href={routeHash({ page: 'settings' })}
           aria-current={route.page === 'settings' ? 'page' : undefined}
         >
@@ -407,14 +376,6 @@ export function App() {
             setSession(next);
             if (next.protectReads && !next.signedIn) setNeedSignIn(true);
           }}
-        />
-      ) : route.page === 'updates' ? (
-        <UpdatesPage
-          view={updates}
-          session={session}
-          version={config.version}
-          now={Date.now() + clockOffset.current}
-          onView={setUpdates}
         />
       ) : route.page === 'alerts' ? (
         <AlertsPage
