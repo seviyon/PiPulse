@@ -49,6 +49,20 @@ export default tseslint.config(
     }
   },
   {
+    // fast-check is asynchronous: without `await` a property is never checked and the test passes.
+    files: ['packages/*/test/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            "ExpressionStatement > CallExpression[callee.object.name='fc'][callee.property.name='assert']",
+          message: 'await fc.assert: without it the property is never checked'
+        }
+      ]
+    }
+  },
+  {
     rules: {
       '@typescript-eslint/no-unused-vars': [
         'warn',

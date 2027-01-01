@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
   BLOCKED_PORTS,
@@ -166,10 +166,10 @@ const check = (hooks: WebhookConfig[]): void => {
 };
 
 describe('parseNotifyConfig, on any input', () => {
-  it('throws only NotifyConfigError and never says a secret; what it returns is usable', () => {
+  it('throws only NotifyConfigError and never says a secret; what it returns is usable', async () => {
     let accepted = 0;
     let refused = 0;
-    fc.assert(
+    await fc.assert(
       fc.property(fc.array(rawWebhook, { maxLength: 3 }), (hooks) => {
         const result = attemptRaw(hooks);
         if (result instanceof Error) {
@@ -188,7 +188,7 @@ describe('parseNotifyConfig, on any input', () => {
     reaches(refused, 100, 3000);
   });
 
-  it('throws only NotifyConfigError for any file text, with no secret from damaged JSON', () => {
+  it('throws only NotifyConfigError for any file text, with no secret from damaged JSON', async () => {
     const damagedText = fc
       .tuple(validFile, fc.nat(), fc.string({ maxLength: 3 }))
       .map(([hooks, at, junk]) => {
@@ -209,7 +209,7 @@ describe('parseNotifyConfig, on any input', () => {
         `{"webhooks":[{"url":"https://h/${SECRET}","id":${SECRET}`
       )
     );
-    fc.assert(
+    await fc.assert(
       fc.property(text, (raw) => {
         const result = attempt(raw);
         if (result instanceof Error) {
@@ -224,8 +224,8 @@ describe('parseNotifyConfig, on any input', () => {
     );
   });
 
-  it('is not vacuous: damaged text of a valid file is both accepted and refused', () => {
-    const sample = fc.sample(
+  it('is not vacuous: damaged text of a valid file is both accepted and refused', async () => {
+    const sample = await fc.sample(
       fc.tuple(validFile, fc.nat()).map(([hooks, at]) => {
         const text = JSON.stringify({ webhooks: hooks });
         return at % 2 === 0 ? text : text.slice(0, at % (text.length + 1));
@@ -272,8 +272,8 @@ describe('the timeout bounds', () => {
     expect(withTimeout(timeout)).toBeInstanceOf(NotifyConfigError);
   });
 
-  it('refuses any generated duration outside 1 s to 60 s and accepts any inside', () => {
-    fc.assert(
+  it('refuses any generated duration outside 1 s to 60 s and accepts any inside', async () => {
+    await fc.assert(
       fc.property(fc.integer({ min: 1, max: 5000 }), (tenths) => {
         const result = withTimeout(`${tenths / 10}s`);
         const inside = tenths >= 10 && tenths <= 600;
@@ -285,8 +285,8 @@ describe('the timeout bounds', () => {
 });
 
 describe('parseNotifyConfig, on valid input', () => {
-  it('reads every generated file back exactly, with defaults filled in', () => {
-    fc.assert(
+  it('reads every generated file back exactly, with defaults filled in', async () => {
+    await fc.assert(
       fc.property(validFile, (hooks) => {
         const result = attemptRaw(hooks);
         expect(result).not.toBeInstanceOf(Error);
@@ -311,9 +311,9 @@ describe('parseNotifyConfig, on valid input', () => {
     );
   });
 
-  it('refuses a blocked port, a reserved header, credentials in the URL and a repeated id', () => {
+  it('refuses a blocked port, a reserved header, credentials in the URL and a repeated id', async () => {
     const base = { id: 'a', url: 'http://h/' };
-    fc.assert(
+    await fc.assert(
       fc.property(fc.constantFrom(...BLOCKED_PORTS), (p) => {
         expect(attemptRaw([{ ...base, url: `http://h:${p}/${SECRET}` }])).toBeInstanceOf(
           NotifyConfigError
@@ -321,7 +321,7 @@ describe('parseNotifyConfig, on valid input', () => {
       }),
       fuzz(100)
     );
-    fc.assert(
+    await fc.assert(
       fc.property(
         fc.constantFrom(...RESERVED_HEADERS),
         fc.array(fc.boolean(), { minLength: 1, maxLength: 20 }),
@@ -336,7 +336,7 @@ describe('parseNotifyConfig, on valid input', () => {
       ),
       fuzz(100)
     );
-    fc.assert(
+    await fc.assert(
       fc.property(id, (name) => {
         expect(
           attemptRaw([

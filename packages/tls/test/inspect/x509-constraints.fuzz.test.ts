@@ -1,5 +1,5 @@
 import { createHash, X509Certificate } from 'node:crypto';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
   leafNames,
@@ -178,11 +178,11 @@ function readAll(cert: X509Certificate) {
 }
 
 describe('the certificate constraint reader on generated and damaged input', () => {
-  it('never throws on damaged certificate bytes', () => {
+  it('never throws on damaged certificate bytes', async () => {
     const seen = new Set<string>();
     const kind = (value: unknown) => (typeof value === 'object' ? 'read' : String(value));
     const settings = fuzz(1000);
-    fc.assert(
+    await fc.assert(
       fc.property(anyCert, (cert) => {
         const { length, constrained, names } = readAll(cert);
         seen.add(`length ${typeof length === 'number' ? 'read' : String(length)}`);
@@ -205,8 +205,8 @@ describe('the certificate constraint reader on generated and damaged input', () 
     }
   });
 
-  it('reads back the constraints it was given', () => {
-    fc.assert(
+  it('reads back the constraints it was given', async () => {
+    await fc.assert(
       fc.property(constraints, ([permitted, excluded]) => {
         const subtrees = (list: Entry[]) => ({
           dns: dnsOf(list),
@@ -225,8 +225,8 @@ describe('the certificate constraint reader on generated and damaged input', () 
     );
   });
 
-  it('reads back the names it was given', () => {
-    fc.assert(
+  it('reads back the names it was given', async () => {
+    await fc.assert(
       fc.property(nameEntries, (list) => {
         expect(leafNames(withParts(sanExtension(list)))).toEqual({
           dns: dnsOf(list),
@@ -237,13 +237,13 @@ describe('the certificate constraint reader on generated and damaged input', () 
     );
   });
 
-  it('never reads damage inside nameConstraints as no constraint', () => {
+  it('never reads damage inside nameConstraints as no constraint', async () => {
     // Half of the changes land in the first bytes: the value's own tag and length.
     const change = fc.record({
       at: fc.oneof(fc.nat(3), index),
       flip: fc.integer({ min: 1, max: 255 })
     });
-    fc.assert(
+    await fc.assert(
       fc.property(
         constraints,
         fc.array(change, { minLength: 1, maxLength: 8 }),
@@ -282,7 +282,7 @@ describe('the certificate constraint reader on generated and damaged input', () 
     }
   });
 
-  it('reads a cut inside the extension as unreadable unless it falls on a boundary', () => {
+  it('reads a cut inside the extension as unreadable unless it falls on a boundary', async () => {
     const upTo = (parts: Buffer[]) => {
       const ends = new Set([0]);
       let total = 0;
@@ -290,7 +290,7 @@ describe('the certificate constraint reader on generated and damaged input', () 
       return ends;
     };
     const read = (groups: Buffer[]) => nameConstraints(certWith(groups));
-    fc.assert(
+    await fc.assert(
       fc.property(nonEmptyConstraints, ([permitted, excluded]) => {
         const groups = groupsOf(permitted, excluded);
         const whole = Buffer.concat(groups.map((g) => der(g.tag, ...g.subtrees)));
@@ -333,9 +333,9 @@ describe('the certificate constraint reader on generated and damaged input', () 
     );
   });
 
-  it('reads a group with a tag that is not permitted or excluded as unreadable', () => {
+  it('reads a group with a tag that is not permitted or excluded as unreadable', async () => {
     const tag = fc.integer({ min: 0, max: 255 }).filter((t) => t !== 0xa0 && t !== 0xa1);
-    fc.assert(
+    await fc.assert(
       fc.property(
         constraints,
         tag,
@@ -351,13 +351,13 @@ describe('the certificate constraint reader on generated and damaged input', () 
     );
   });
 
-  it('reads a subtree with a minimum or maximum as unreadable', () => {
+  it('reads a subtree with a minimum or maximum as unreadable', async () => {
     const extra = fc.constantFrom(
       [der(0x80, Buffer.from([0]))],
       [der(0x81, Buffer.from([0]))],
       [der(0x80, Buffer.from([0])), der(0x81, Buffer.from([5]))]
     );
-    fc.assert(
+    await fc.assert(
       fc.property(
         nonEmptyConstraints,
         extra,
@@ -380,9 +380,9 @@ describe('the certificate constraint reader on generated and damaged input', () 
     );
   });
 
-  it('reads an IP subtree whose length is not 8 or 32 as unreadable', () => {
+  it('reads an IP subtree whose length is not 8 or 32 as unreadable', async () => {
     const length = fc.integer({ min: 0, max: 40 }).filter((n) => n !== 8 && n !== 32);
-    fc.assert(
+    await fc.assert(
       fc.property(length, fc.constantFrom(0xa0, 0xa1), (n, tag) => {
         const bad = der(0x30, der(0x87, Buffer.alloc(n, 0xff)));
         expect(nameConstraints(certWith([der(tag, bad)]))).toBe('unreadable');
@@ -391,7 +391,7 @@ describe('the certificate constraint reader on generated and damaged input', () 
     );
   });
 
-  it('reads a length written as BER, not DER, as unreadable', () => {
+  it('reads a length written as BER, not DER, as unreadable', async () => {
     // Indefinite (0x80) and long forms of more than four length bytes. OpenSSL may take them.
     const form = (length: number, kind: string): Buffer =>
       kind === 'indefinite'
@@ -402,7 +402,7 @@ describe('the certificate constraint reader on generated and damaged input', () 
             length >> 8,
             length & 0xff
           ]);
-    fc.assert(
+    await fc.assert(
       fc.property(
         constraints,
         fc.constantFrom('indefinite', '5', '6', '8'),
@@ -425,8 +425,8 @@ describe('the certificate constraint reader on generated and damaged input', () 
     );
   });
 
-  it('reads a constraint extension listed twice as unreadable', () => {
-    fc.assert(
+  it('reads a constraint extension listed twice as unreadable', async () => {
+    await fc.assert(
       fc.property(constraints, constraints, fc.boolean(), (first, second, apart) => {
         const one = extension(NAME_CONSTRAINTS, constraintValue(...first));
         const two = extension(NAME_CONSTRAINTS, constraintValue(...second));
@@ -443,8 +443,8 @@ describe('the certificate constraint reader on generated and damaged input', () 
     const integer = (...value: number[]) => der(0x02, Buffer.from(value));
     const octets = der(0x04, Buffer.from([1]));
 
-    it('reads back the path length it was given', () => {
-      fc.assert(
+    it('reads back the path length it was given', async () => {
+      await fc.assert(
         fc.property(fc.nat(127), fc.boolean(), (limit, withFlag) => {
           const parts = [...(withFlag ? [flag(0xff)] : []), integer(limit)];
           expect(pathLength(basic(...parts))).toBe(limit);
@@ -466,8 +466,8 @@ describe('the certificate constraint reader on generated and damaged input', () 
       expect(pathLength(basic(flag(0x00)))).toBeUndefined();
     });
 
-    it('reads a limit whose tag is damaged as unreadable', () => {
-      fc.assert(
+    it('reads a limit whose tag is damaged as unreadable', async () => {
+      await fc.assert(
         fc.property(
           fc.nat(255).filter((tag) => tag !== 0x01 && tag !== 0x02),
           fc.nat(127),
@@ -563,7 +563,7 @@ describe('the certificate constraint reader on generated and damaged input', () 
     });
   });
 
-  it('violatesNameConstraints never throws, and unconstrained names pass', () => {
+  it('violatesNameConstraints never throws, and unconstrained names pass', async () => {
     const names: fc.Arbitrary<LeafNames> = fc.record(
       {
         dns: fc.array(
@@ -578,7 +578,7 @@ describe('the certificate constraint reader on generated and damaged input', () 
       },
       { requiredKeys: ['dns', 'ip'] }
     );
-    fc.assert(
+    await fc.assert(
       fc.property(names, constraintCert, (leaf, cert) => {
         expect(violatesNameConstraints(leaf, unconstrained)).toBe(false);
         const rules = nameConstraints(cert) as NameConstraints;

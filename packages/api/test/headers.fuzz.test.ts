@@ -1,5 +1,5 @@
 import { isIP } from 'node:net';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { readCookie, SESSION_COOKIE } from '../src/auth.js';
 import { hostOf, isAllowedHost } from '../src/host.js';
@@ -86,10 +86,10 @@ const unlisted = fc.tuple(name, fc.array(name, { maxLength: 4 })).map(([domain, 
 }));
 
 describe('Host headers, generated and damaged', () => {
-  it('hostOf never throws, and what it accepts is a lower-case address or name', () => {
+  it('hostOf never throws, and what it accepts is a lower-case address or name', async () => {
     const seen = new Set<string>();
     const settings = fuzz(2000);
-    fc.assert(
+    await fc.assert(
       fc.property(header, (text) => {
         const host = hostOf(text);
         if (host === undefined) {
@@ -110,7 +110,7 @@ describe('Host headers, generated and damaged', () => {
     }
   });
 
-  it('accepts only the host, its dot or its brackets, and an optional port', () => {
+  it('accepts only the host, its dot or its brackets, and an optional port', async () => {
     // A host name or IPv4 address is written plain or with one trailing dot, IPv6 only in
     // brackets, and any of them may be followed by :1 to :99999. A zone id stays part of the
     // host, so the oracle works from the host hostOf returns and never re-reads it.
@@ -134,7 +134,7 @@ describe('Host headers, generated and damaged', () => {
           blank + (brackets ? `[${host}]` : host + dot) + (junk || digits) + blank
       );
     const settings = fuzz(2000);
-    fc.assert(
+    await fc.assert(
       fc.property(fc.oneof(wrapped, header), (text) => {
         const host = hostOf(text);
         if (host === undefined) return;
@@ -156,8 +156,8 @@ describe('Host headers, generated and damaged', () => {
     if (settings.numRuns >= 2000) expect([...seen].sort()).toEqual(['bracketed', 'plain']);
   });
 
-  it('never allows a name that is not listed', () => {
-    fc.assert(
+  it('never allows a name that is not listed', async () => {
+    await fc.assert(
       fc.property(
         unlisted.chain(({ domain, allowed }) => written(domain).map((text) => ({ allowed, text }))),
         ({ allowed, text }) => {
@@ -168,8 +168,8 @@ describe('Host headers, generated and damaged', () => {
     );
   });
 
-  it('allows a listed name however it is written', () => {
-    fc.assert(
+  it('allows a listed name however it is written', async () => {
+    await fc.assert(
       fc.property(
         fc
           .tuple(name, fc.array(name, { maxLength: 4 }), fc.nat(4))
@@ -185,7 +185,7 @@ describe('Host headers, generated and damaged', () => {
     );
   });
 
-  it('always allows an address and localhost', () => {
+  it('always allows an address and localhost', async () => {
     const host = fc.oneof(
       fc.ipV4().chain(written),
       written('localhost'),
@@ -194,7 +194,7 @@ describe('Host headers, generated and damaged', () => {
         .tuple(fc.ipV6().chain(anyCase), optionalPort)
         .map(([address, digits]) => `[${address}]${digits}`)
     );
-    fc.assert(
+    await fc.assert(
       fc.property(host, fc.array(name, { maxLength: 3 }), (text, allowed) => {
         expect(isAllowedHost(text, allowed)).toBe(true);
       }),
@@ -202,7 +202,7 @@ describe('Host headers, generated and damaged', () => {
     );
   });
 
-  it('refuses an IPv6 zone id with whitespace or control characters', () => {
+  it('refuses an IPv6 zone id with whitespace or control characters', async () => {
     const bad = fc.constantFrom(
       ' ',
       '\t',
@@ -226,7 +226,7 @@ describe('Host headers, generated and damaged', () => {
       around,
       fc.tuple(around, bad, around).map((parts) => parts.join(''))
     );
-    fc.assert(
+    await fc.assert(
       fc.property(junk, optionalPort, (id, digits) => {
         const host = hostOf(`[fe80::1%${id}]${digits}`);
         if (host !== undefined) expect(host).not.toMatch(FORBIDDEN);
@@ -264,12 +264,12 @@ const otherCookie = fc
 const others = fc.array(otherCookie, { maxLength: 6 });
 
 describe('Cookie headers, generated', () => {
-  it('readCookie never throws on any header or name', () => {
+  it('readCookie never throws on any header or name', async () => {
     const anyHeader = fc.oneof(
       fc.string({ unit: 'binary' }),
       others.map((parts) => parts.join(';'))
     );
-    fc.assert(
+    await fc.assert(
       fc.property(anyHeader, fc.string({ unit: 'binary', maxLength: 20 }), (text, wanted) => {
         const value = readCookie(text, wanted);
         if (value !== undefined) expect(text).toContain(value);
@@ -278,8 +278,8 @@ describe('Cookie headers, generated', () => {
     );
   });
 
-  it('readCookie returns nothing when only other cookies are sent', () => {
-    fc.assert(
+  it('readCookie returns nothing when only other cookies are sent', async () => {
+    await fc.assert(
       fc.property(others, (parts) => {
         expect(readCookie(parts.join(';'), SESSION_COOKIE)).toBeUndefined();
       }),
@@ -287,8 +287,8 @@ describe('Cookie headers, generated', () => {
     );
   });
 
-  it('readCookie returns the first cookie of that name, trimmed', () => {
-    fc.assert(
+  it('readCookie returns the first cookie of that name, trimmed', async () => {
+    await fc.assert(
       fc.property(
         others,
         others,
