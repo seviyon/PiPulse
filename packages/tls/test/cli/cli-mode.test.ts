@@ -75,6 +75,25 @@ describe('enable leaves things alone until confirmed, and when nothing is to do'
   });
 });
 
+describe('enable and what it leaves behind', () => {
+  it('does not say it is already on when the server is not healthy', async () => {
+    initialised.restore(dir);
+    writeState(ctx.layout, 'https');
+    const run = testContext(dir, { health: async () => ({ code: 1, message: 'not answering' }) });
+    expect(await main(['enable', '--yes'], run)).toBe(0);
+    expect(run.lines.join('\n')).not.toContain('already on');
+    expect(run.lines.join('\n')).toContain('docker compose restart pipulse');
+  });
+
+  it('leaves no state.json behind when a switch fails and there was none', async () => {
+    initialised.restore(dir);
+    const run = testContext(dir);
+    run.env['PIPULSE_TLS'] = 'maybe';
+    expect(await main(['enable', '--yes'], run)).toBe(1);
+    expect(existsSync(paths(ctx.layout).state)).toBe(false);
+  });
+});
+
 describe('enable over an operator certificate that has expired', () => {
   const operator = () => {
     const cert = join(dir, 'op.crt');

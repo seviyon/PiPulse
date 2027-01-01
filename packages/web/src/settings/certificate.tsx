@@ -88,7 +88,7 @@ function renewalText(r: NonNullable<Https['renewal']>): string {
     return `Renewal failing: ${r.reason ?? 'see pipulse tls status'} (the current certificate stays in use)`;
   if (r.state === 'waiting-clock') return 'Renewal waiting for the clock to synchronize';
   if (r.state === 'unknown' || r.lastAttempt === null)
-    return 'Renewal: not checked yet (the hourly timer runs soon)';
+    return 'Renewal: not checked yet (the sidecar checks every 6 hours)';
   return `Renewal: checked ${formatDateYear(r.lastAttempt)}, ${r.result === 'renewed' ? 'renewed' : 'not due'}`;
 }
 

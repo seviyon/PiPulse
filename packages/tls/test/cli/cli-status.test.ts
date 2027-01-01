@@ -236,7 +236,7 @@ describe('status', () => {
     };
     it('is reported missing while the server serves HTTPS, naming the path', () => {
       expect(running('https')).toContain(
-        `problem: ${join(dir, 'tls-installed')} is missing although the server serves HTTPS: see journalctl -u pipulse`
+        `problem: ${join(dir, 'tls-installed')} is missing although the server serves HTTPS: see docker compose logs pipulse`
       );
     });
     it.skipIf(process.getuid?.() === 0)(

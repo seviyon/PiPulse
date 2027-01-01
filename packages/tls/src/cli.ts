@@ -29,12 +29,12 @@ export const USAGE = `usage: pipulse tls <command>
   status [--json]              what is configured, what the server serves, the last renewal
   init [--subnet CIDR]... [--yes] [--mode auto [--first-install] [--quiet]]
                                make the CA and certificate if they are missing (never replaces a CA)
-  renew [--force]              renew the certificate when it is due (the hourly timer runs this)
+  renew [--force]              renew the certificate when it is due (the sidecar does this every 6 hours)
   new-ca [--subnet CIDR]... [--name NAME]... [--prune-oldest ca.old-…] [--yes]
                                replace the CA (every device must trust the new one)
   restore-ca ca.old-… [--yes]  bring a backed-up CA back
   enable [--yes] [--allow-expired]
-                               serve HTTPS (checks it works, else goes back)
+                               serve HTTPS (restart the server container to apply)
   disable [--allow-insecure] [--yes]
                                serve plain HTTP again (the certificates stay)
   export-ca [--out FILE]       the CA certificate, its fingerprint and how to trust it`;
@@ -214,7 +214,7 @@ export async function main(argv: string[], ctx: Context): Promise<number> {
       return 1;
     }
     const run = () => dispatch(command, args, ctx);
-    // One command at a time (the hourly timer, a manual new-ca, setup).
+    // One command at a time (the sidecar, a manual new-ca).
     const lock = lockFor(command, ctx, args);
     if (lock) {
       return await withLock(ctx.layout, run, {

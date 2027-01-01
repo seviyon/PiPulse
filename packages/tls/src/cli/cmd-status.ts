@@ -367,7 +367,7 @@ export function formatStatus(report: StatusReport, ctx: Context): string[] {
     try {
       if (!pathExists(marker))
         lines.push(
-          `  problem: ${marker} is missing although the server serves HTTPS: see journalctl -u pipulse`
+          `  problem: ${marker} is missing although the server serves HTTPS: see docker compose logs pipulse`
         );
     } catch (error) {
       const code = (error as NodeJS.ErrnoException).code ?? 'error';
@@ -380,7 +380,11 @@ export function formatStatus(report: StatusReport, ctx: Context): string[] {
       (p) => p?.includes('EACCES') || p?.includes('not readable')
     )
   ) {
-    lines.push(`Some files are not readable by this user: ${sidecarTls('status')}`);
+    lines.push(
+      c.source === 'operator'
+        ? "Some files are not readable by the server's user: chown 999:999 them in ./config"
+        : `Some files are not readable by this user: ${sidecarTls('status')}`
+    );
   }
   return lines;
 }
