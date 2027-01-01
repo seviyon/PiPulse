@@ -174,6 +174,19 @@ describe('init', () => {
     expect(await main(['init'], again)).toBe(0);
     expect(leafCert().fingerprint256).not.toBe(before);
   });
+
+  it('never widens an existing CA: a different subnet only warns, with the command to use', async () => {
+    initialised.restore(dir);
+    const again = testContext(dir);
+    expect(await main(['init', '--subnet', '10.0.0.0/24', '--yes'], again)).toBe(0);
+    expect(again.errors.join('\n')).toContain(
+      'the CA already exists with IP scope [none]; init never replaces a CA. To change the scope: docker compose run --rm pipulse-tls pipulse tls new-ca --subnet'
+    );
+    expect(await main(['new-ca', '--subnet', '192.168.1.0/24', '--yes'], testContext(dir))).toBe(0);
+    const third = testContext(dir);
+    expect(await main(['init', '--subnet', '10.0.0.0/24', '--yes'], third)).toBe(0);
+    expect(third.errors.join('\n')).toContain('with IP scope [192.168.1.0/24]');
+  });
 });
 
 describe('renew', () => {

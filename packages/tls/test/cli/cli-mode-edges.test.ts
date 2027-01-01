@@ -120,3 +120,40 @@ describe('disable', () => {
     expect(readState(run.layout)).toBe('https');
   });
 });
+
+describe('a switch that cannot be taken back', () => {
+  beforeEach(async () => {
+    initialised.restore(dir);
+  });
+
+  // The folder turns read-only right after the new state.json lands, so putting it back fails.
+  it.each([
+    ['https', 'enable'],
+    ['legacy-http', 'disable']
+  ] as const)('says to run it again when %s was there before', async (previous, command) => {
+    if (process.getuid?.() === 0) return;
+    writeState(ctx.layout, previous);
+    const run = testContext(dir, {
+      hook: (point) => {
+        if (point === 'fsync-dir') chmodSync(dir, 0o500);
+      }
+    });
+    run.env['PIPULSE_TLS'] = 'maybe';
+    try {
+      expect(await main(['enable', '--yes'], run)).toBe(1);
+    } finally {
+      chmodSync(dir, 0o700);
+    }
+    expect(errors(run)).toContain('could NOT put state.json back');
+    expect(errors(run)).toContain(`run docker compose run --rm pipulse-tls pipulse tls ${command}`);
+  });
+
+  it('disable also fails, and puts the mode back, when the settings would not resolve to it', async () => {
+    writeState(ctx.layout, 'https');
+    const run = testContext(dir);
+    run.env['PIPULSE_TLS'] = 'maybe';
+    expect(await main(['disable', '--yes'], run)).toBe(1);
+    expect(errors(run)).toContain('not switching: ');
+    expect(readState(run.layout)).toBe('https');
+  });
+});

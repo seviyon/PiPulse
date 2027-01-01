@@ -95,8 +95,7 @@ describe('lockFor', () => {
   it('a command like "constructor" never creates the TLS folder', async () => {
     const missing = join(dir, 'tls');
     const c = testContext(dir, {
-      layout: { ...ctx.layout, tlsDir: missing, caRoot: missing },
-      defaultTlsDir: missing
+      layout: { ...ctx.layout, tlsDir: missing, caRoot: missing }
     });
     expect(await main(['constructor'], c)).toBe(2);
     expect(await main(['toString'], c)).toBe(2);

@@ -278,7 +278,7 @@ describe('lockFor with init --mode', () => {
 describe('remaining branches of the review fixes', () => {
   it('an operator folder that does not exist yet is made (and only made)', async () => {
     const foreign = join(dir, 'made-for-state');
-    const run = operator(foreign, { defaultTlsDir: join(dir, 'not-this-one') });
+    const run = operator(foreign);
     expect(await main(['disable', '--yes'], run)).toBe(0);
     expect(statSync(foreign).isDirectory()).toBe(true);
     expect(readState(run.layout)).toBe('legacy-http');
