@@ -147,7 +147,9 @@ describe('CertificateSection', () => {
     await show({ mode: 'http', reason: 'env' });
     expect(root.textContent).toContain('Turned off by PIPULSE_TLS=off.');
     await show({ mode: 'http', reason: 'state', stateMode: 'legacy-http' });
-    expect(root.textContent).toContain('HTTPS is ready: run sudo pipulse tls enable on the Pi.');
+    expect(root.textContent).toContain(
+      'HTTPS is ready: run docker compose run --rm pipulse-tls pipulse tls enable --yes'
+    );
     await show(undefined);
     expect(root.textContent).toContain('HTTPS is off');
   });

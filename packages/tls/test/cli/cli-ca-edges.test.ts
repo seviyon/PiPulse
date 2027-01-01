@@ -86,14 +86,6 @@ describe('new-ca refusals', () => {
     expect(fingerprint()).toBe(before);
   });
 
-  it('refuses a TLS folder that is not the native one', async () => {
-    const before = fingerprint();
-    const run = later({ defaultTlsDir: '/etc/pipulse/tls' });
-    expect(await main(['new-ca', '--yes'], run)).toBe(1);
-    expect(errorsOf(run)).toMatch(/not replacing the CA: PIPULSE_TLS_DIR=/);
-    expect(fingerprint()).toBe(before);
-  });
-
   it('changes nothing when the question is answered no', async () => {
     const before = fingerprint();
     const run = later({ tty: true, ask: async () => false });
@@ -134,13 +126,6 @@ describe('restore-ca refusals', () => {
     run.env['PIPULSE_TLS_KEY'] = '/x/k';
     expect(await main(['restore-ca', backupName, '--yes'], run)).toBe(1);
     expect(errorsOf(run)).toContain('there is no managed CA to restore');
-  });
-
-  it('refuses a TLS folder that is not the native one', async () => {
-    const run = later({ defaultTlsDir: '/etc/pipulse/tls' });
-    expect(await main(['restore-ca', backupName, '--yes'], run)).toBe(1);
-    expect(errorsOf(run)).toMatch(/not restoring the CA: PIPULSE_TLS_DIR=/);
-    expect(fingerprint()).toBe(active);
   });
 
   it('says why a backup that is damaged cannot be restored', async () => {

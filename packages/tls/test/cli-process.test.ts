@@ -64,7 +64,7 @@ describe.skipIf(!existsSync(entry))('the built command, as a process', () => {
     const result = run('init');
     expect(result.status).toBe(1);
     expect(result.stderr.trim().split('\n')).toEqual([
-      'pipulse tls init needs root: sudo pipulse tls init'
+      'pipulse tls init needs root: docker compose run --rm pipulse-tls pipulse tls init'
     ]);
   });
 

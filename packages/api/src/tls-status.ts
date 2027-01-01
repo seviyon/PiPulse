@@ -105,10 +105,9 @@ const RENEW_DUE_MS = 30 * 86_400_000;
 
 /** What /api/config serves as `tls` (subject to read protection). */
 export type TlsView =
-  | { mode: 'http'; reason: ModeReason; stateMode?: StateMode; inContainer: boolean }
+  | { mode: 'http'; reason: ModeReason; stateMode?: StateMode }
   | {
       mode: 'https';
-      inContainer: boolean;
       source: 'operator' | 'generated';
       validity: Validity;
       notBefore: number;
@@ -153,15 +152,13 @@ export function tlsView(
   config: TlsConfig,
   provider: CertificateProvider | undefined,
   now: number,
-  options: { extras?: GeneratedExtras; inContainer?: boolean; markerProblem?: string } = {}
+  options: { extras?: GeneratedExtras; markerProblem?: string } = {}
 ): TlsView {
-  const inContainer = options.inContainer ?? false;
   if (config.mode === 'http' || !provider) {
     return {
       mode: 'http',
       reason: config.modeReason,
-      ...(config.stateMode !== undefined ? { stateMode: config.stateMode } : {}),
-      inContainer
+      ...(config.stateMode !== undefined ? { stateMode: config.stateMode } : {})
     };
   }
   const cert = provider.current();
@@ -215,7 +212,6 @@ export function tlsView(
   });
   return {
     mode: 'https',
-    inContainer,
     source: cert.source,
     validity: validityOf(cert, now, EXPIRING_SOON_MS[cert.source]),
     notBefore: cert.notBefore,

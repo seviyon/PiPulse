@@ -1,34 +1,19 @@
 import { rmSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { RELEASE_DEFAULT, readTlsConfig, type StateMode } from '../settings/config.js';
-import type { CheckResult } from '../health-check.js';
+import { serverTls, sidecarTls } from '../common/commands.js';
 import { loadCertificate, validityOf } from '../inspect/inspect.js';
 import { recover } from '../ca/journal.js';
 import { paths, priv, pub, readState, writeState, type Layout } from '../ca/layout.js';
 import { checkCa, checkLeaf, repairPublic, type CaFiles } from '../ca/material.js';
 import {
   confirm,
-  ensureStateDirs,
+  ensureTlsDirs,
   isoDate,
-  nativeLayoutProblem,
   operatorConfigured,
-  portOf,
   usage,
-  waitClock,
   type Context
 } from './cli-common.js';
-
-export const HEALTH_WAIT_MS = 30_000;
-
-/** The shared check until it passes, fails on TLS (exit 2), or HEALTH_WAIT_MS pass. */
-async function waitHealthy(ctx: Context): Promise<CheckResult> {
-  const deadline = waitClock(ctx) + HEALTH_WAIT_MS;
-  for (;;) {
-    const result = await ctx.health(ctx.env);
-    if (result.code === 0 || result.code === 2 || waitClock(ctx) >= deadline) return result;
-    await ctx.sleep(1000);
-  }
-}
 
 /** The recorded mode; a damaged state.json is reported and counts as none (enable/disable replace it). */
 function previousMode(ctx: Context): StateMode | undefined {
@@ -51,19 +36,15 @@ function tryPutBack(ctx: Context, previous: StateMode | undefined): void {
     putBack(ctx.layout, previous);
   } catch (error) {
     ctx.err(
-      `could NOT put state.json back (${(error as Error).message}): it still says what this command wrote; fix it by hand (${paths(ctx.layout).state}) or run sudo pipulse tls ${previous === 'https' ? 'enable' : 'disable'} again`
+      `could NOT put state.json back (${(error as Error).message}): it still says what this command wrote; fix it by hand (${paths(ctx.layout).state}) or run ${sidecarTls(previous === 'https' ? 'enable' : 'disable')}`
     );
   }
 }
 
-/** Restart with the new mode; if the shared check fails, restore the old mode and restart again. */
-async function switchMode(
-  ctx: Context,
-  to: StateMode,
-  previous: StateMode | undefined
-): Promise<boolean> {
-  // After a 6b-1 install with an operator certificate there is no TLS folder yet.
-  ensureStateDirs(ctx);
+/** Records the new mode; the server reads it when it next starts. */
+function switchMode(ctx: Context, to: StateMode, previous: StateMode | undefined): boolean {
+  // After an install with an operator certificate there may be no TLS folder yet.
+  ensureTlsDirs(ctx.layout, ctx.hook);
   writeState(ctx.layout, to, ctx.hook);
   try {
     const mode = readTlsConfig(ctx.env, { releaseDefault: RELEASE_DEFAULT }).mode;
@@ -74,45 +55,10 @@ async function switchMode(
     tryPutBack(ctx, previous);
     return false;
   }
-  if (ctx.inContainer) {
-    ctx.out(
-      `state.json now says ${to}: restart the server container to apply it (docker compose restart pipulse)`
-    );
-    return true;
-  }
-  let result: CheckResult;
-  try {
-    await ctx.restart();
-    result = await waitHealthy(ctx);
-  } catch (error) {
-    // A restart that fails is a failed switch: back out exactly as for an unhealthy one.
-    result = { code: 1, message: `restart failed: ${(error as Error).message}` };
-  }
-  if (result.code === 0) return true;
-  if (result.code === 2 && to === 'https' && operatorConfigured(ctx.env)) {
-    // Up and serving, but this machine can't verify the certificate (a private CA that
-    // PIPULSE_TLS_CA doesn't name): the installer keeps such an install too, with a warning.
-    ctx.err(
-      `warning: HTTPS is on, but the health check could not verify the certificate (${result.message}); set PIPULSE_TLS_CA to the CA that signed it`
-    );
-    return true;
-  }
-  ctx.err(
-    `PiPulse did not come up healthy as ${to} (${result.message}); putting ${previous ?? 'the previous mode'} back`
+  ctx.out(
+    `state.json now says ${to}: restart the server container to apply it (docker compose restart pipulse)`
   );
-  tryPutBack(ctx, previous);
-  try {
-    await ctx.restart();
-  } catch (error) {
-    ctx.err(`restart failed: ${(error as Error).message}`);
-  }
-  const back = await waitHealthy(ctx);
-  ctx.err(
-    back.code === 0
-      ? `back on ${previous ?? 'the previous mode'}, which is healthy`
-      : `the previous mode is not healthy either (${back.message}): see journalctl -u pipulse`
-  );
-  return false;
+  return true;
 }
 
 export async function enable(ctx: Context, args: string[]): Promise<number> {
@@ -157,17 +103,12 @@ export async function enable(ctx: Context, args: string[]): Promise<number> {
       return 1;
     }
   } else {
-    const folderProblem = nativeLayoutProblem(ctx);
-    if (folderProblem) {
-      ctx.err(`not enabling HTTPS: ${folderProblem}`);
-      return 1;
-    }
-    recover(layout, ctx.hook); // only where this command may write (not a refused folder, not an operator pair)
+    recover(layout, ctx.hook); // not for an operator pair, which has no generated CA
     const check = checkCa(paths(layout).caDir, priv(layout));
     if (check.kind !== 'ok') {
       ctx.err(
         check.kind === 'none'
-          ? 'there is no CA yet: run sudo pipulse tls init first'
+          ? `there is no CA yet: run ${sidecarTls('init')} first`
           : `the CA is incomplete: ${check.problem}`
       );
       return 1;
@@ -175,7 +116,7 @@ export async function enable(ctx: Context, args: string[]): Promise<number> {
     const leaf = checkLeaf(paths(layout).bundle, check.ca, pub(layout));
     if (leaf.kind !== 'ok') {
       ctx.err(
-        `the certificate is not usable (${leaf.kind === 'refused' ? leaf.problem : 'missing'}): run sudo pipulse tls renew --force`
+        `the certificate is not usable (${leaf.kind === 'refused' ? leaf.problem : 'missing'}): run ${sidecarTls('renew --force')}`
       );
       return 1;
     }
@@ -183,7 +124,7 @@ export async function enable(ctx: Context, args: string[]): Promise<number> {
     // and every browser would refuse it, so HTTPS is not switched on over it.
     if (leaf.notAfter <= ctx.now()) {
       ctx.err(
-        `the certificate expired on ${isoDate(leaf.notAfter)}: run sudo pipulse tls renew --force first`
+        `the certificate expired on ${isoDate(leaf.notAfter)}: run ${sidecarTls('renew --force')} first`
       );
       return 1;
     }
@@ -223,15 +164,10 @@ export async function enable(ctx: Context, args: string[]): Promise<number> {
     return 1;
   }
   if (toRepair) for (const file of repairPublic(ctx, toRepair)) ctx.out(`repaired ${file}`);
-  if (!(await switchMode(ctx, 'https', previous))) return 1;
-  if (ctx.inContainer) return 0;
-  const host = ctx.hostname().toLowerCase();
-  const port = portOf(ctx.env);
-  ctx.out(`HTTPS is on: https://${host}:${port} (also https://${host}.local:${port})`);
-  if (caFingerprint) ctx.out(`CA SHA-256: ${caFingerprint}`);
+  if (!switchMode(ctx, 'https', previous)) return 1;
   ctx.out(`Certificate SHA-256: ${leafFingerprint}`);
   ctx.out('Old http:// bookmarks now fail: change them to https://.');
-  if (caFingerprint) ctx.out('Trust the CA on each device first: sudo pipulse tls export-ca');
+  if (caFingerprint) ctx.out(`Trust the CA on each device first: ${serverTls('export-ca')}`);
   return 0;
 }
 
@@ -243,8 +179,7 @@ export async function disable(ctx: Context, args: string[]): Promise<number> {
       strict: true
     })
   );
-  if (!operatorConfigured(ctx.env) && nativeLayoutProblem(ctx) === undefined)
-    recover(ctx.layout, ctx.hook); // finish an interrupted CA change first, where we may write
+  if (!operatorConfigured(ctx.env)) recover(ctx.layout, ctx.hook); // finish an interrupted CA change
   if (ctx.env['PIPULSE_TLS']?.trim() === 'on') {
     ctx.err(
       'PIPULSE_TLS=on in pipulse.env overrides state.json: remove that line first, then run disable again'
@@ -259,14 +194,11 @@ export async function disable(ctx: Context, args: string[]): Promise<number> {
     return 1;
   }
   ctx.out(
-    `PiPulse will serve plain HTTP: anyone on the network can read the pages${signIn ? ', the password and the session cookie' : ''}. The certificates stay; sudo pipulse tls enable switches back.`
+    `PiPulse will serve plain HTTP: anyone on the network can read the pages${signIn ? ', the password and the session cookie' : ''}. The certificates stay; ${sidecarTls('enable')} switches back.`
   );
   if (!(await confirm(ctx, values.yes, 'Switch PiPulse to plain HTTP?'))) {
     ctx.err('nothing changed');
     return 1;
   }
-  if (!(await switchMode(ctx, 'legacy-http', previousMode(ctx)))) return 1;
-  if (!ctx.inContainer)
-    ctx.out(`HTTPS is off: http://${ctx.hostname().toLowerCase()}:${portOf(ctx.env)}`);
-  return 0;
+  return switchMode(ctx, 'legacy-http', previousMode(ctx)) ? 0 : 1;
 }

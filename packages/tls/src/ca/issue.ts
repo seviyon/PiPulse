@@ -1,3 +1,4 @@
+import { sidecarTls } from '../common/commands.js';
 import { execFile } from 'node:child_process';
 import { generateKeyPairSync, randomBytes, X509Certificate } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -225,7 +226,7 @@ export function parseOpensslVersion(text: string): string {
   const match = /^OpenSSL (1\.1\.1\S*|[34]\.\d+\.\d+\S*)/.exec(text.trim());
   if (!match) {
     throw new IssueError(
-      `PiPulse needs OpenSSL 1.1.1, 3.x or 4.x (sudo apt install openssl), found: ${text.trim().slice(0, 60) || 'nothing'}`
+      `PiPulse needs OpenSSL 1.1.1, 3.x or 4.x, found: ${text.trim().slice(0, 60) || 'nothing'}`
     );
   }
   return match[1]!;
@@ -240,8 +241,7 @@ function run(openssl: string, args: string[], cwd: string): Promise<string> {
       (error, stdout, stderr) => {
         if (!error) return resolve(String(stdout));
         const code = (error as NodeJS.ErrnoException).code;
-        if (code === 'ENOENT')
-          return reject(new IssueError(`${openssl} not found: sudo apt install openssl`));
+        if (code === 'ENOENT') return reject(new IssueError(`${openssl} not found`));
         const detail =
           String(stderr)
             .split('\n')
@@ -400,7 +400,7 @@ export async function issueLeaf(options: {
   const notAfter = Math.min(options.now + lifetime, ca.validToDate.getTime());
   const notBefore = Math.max(options.now - BACKDATE_MS, ca.validFromDate.getTime());
   if (notAfter <= options.now)
-    throw new IssueError('the CA has expired: make a new one with sudo pipulse tls new-ca');
+    throw new IssueError(`the CA has expired: make a new one with ${sidecarTls('new-ca')}`);
   const keyPem = newKey();
   const certPem = await sign({
     openssl: options.openssl ?? OPENSSL,

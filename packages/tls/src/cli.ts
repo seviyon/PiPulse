@@ -1,14 +1,9 @@
-import { execFile } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { networkInterfaces, uptime } from 'node:os';
 import { createInterface } from 'node:readline/promises';
 import { pathToFileURL } from 'node:url';
-import {
-  UsageError,
-  nativeLayoutProblem,
-  operatorConfigured,
-  type Context
-} from './cli/cli-common.js';
+import { sidecarTls } from './common/commands.js';
+import { UsageError, operatorConfigured, type Context } from './cli/cli-common.js';
 import { readClock } from './settings/clock.js';
 import { newCa, restoreCa } from './cli/cmd-ca.js';
 import { exportCa } from './cli/cmd-export.js';
@@ -17,7 +12,7 @@ import { init, initChoosesMode } from './cli/cmd-init.js';
 import { hostName } from './common/hostname.js';
 import { recordRenewLockFailure, renew } from './cli/cmd-renew.js';
 import { status } from './cli/cmd-status.js';
-import { DEFAULT_TIMESYNC_DIR, DEFAULT_TLS_DIR } from './settings/config.js';
+import { DEFAULT_TIMESYNC_DIR } from './settings/config.js';
 import {
   candidateSubnet,
   defaultRouteAddresses,
@@ -150,15 +145,6 @@ export async function askYesNo(
 
 export function defaultContext(): Context {
   const env = settingsEnv(process.env);
-  const run = (command: string, args: string[]) =>
-    new Promise<void>((resolve, reject) => {
-      execFile(
-        command,
-        args,
-        { timeout: 60_000, env: { PATH: '/usr/sbin:/usr/bin:/sbin:/bin' } },
-        (error) => (error ? reject(error) : resolve())
-      );
-    });
   let layout: Layout | undefined;
   return {
     env,
@@ -190,22 +176,18 @@ export function defaultContext(): Context {
     err: (line) => {
       process.stderr.write(`${line}\n`);
     },
-    restart: () => run('systemctl', ['restart', 'pipulse']),
     // Loaded only when needed, so the sidecar's module graph has no network client.
     health: async (settings) => (await import('./health-check.js')).checkHealth(settings),
     sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
-    inContainer: env['PIPULSE_IN_CONTAINER'] === 'true',
-    defaultTlsDir: DEFAULT_TLS_DIR,
     lockWaitMs: LOCK_WAIT_MS
   };
 }
 
 /**
  * Whether `command` runs under the interprocess lock. Own keys only: "constructor" or
- * "toString" are not commands. A refused native layout or an operator certificate never
- * writes generated material, so init/renew/new-ca/restore-ca need no lock then (and the
- * renew unit couldn't take one there); enable and disable always lock, since both write
- * state.json and must not race with setup or the sidecar.
+ * "toString" are not commands. An operator certificate never writes generated material, so
+ * init/renew/new-ca/restore-ca need no lock then; enable and disable always lock, since both
+ * write state.json and must not race with the sidecar.
  */
 export function lockFor(
   command: string | undefined,
@@ -214,17 +196,9 @@ export function lockFor(
 ): { create: boolean } | undefined {
   if (command === undefined || !Object.hasOwn(LOCKED, command)) return undefined;
   const modeSwitch = command === 'enable' || command === 'disable';
-  // `init --mode auto` writes state.json even over an operator certificate; with a refused
-  // folder and no operator certificate it writes nothing, not even a lock file there.
+  // `init --mode auto` writes state.json even over an operator certificate.
   const initState = command === 'init' && initChoosesMode(args);
-  if (initState && !operatorConfigured(ctx.env) && nativeLayoutProblem(ctx) !== undefined)
-    return undefined;
-  if (
-    !modeSwitch &&
-    !initState &&
-    (operatorConfigured(ctx.env) || nativeLayoutProblem(ctx) !== undefined)
-  )
-    return undefined;
+  if (!modeSwitch && !initState && operatorConfigured(ctx.env)) return undefined;
   return { create: LOCKED[command] === true };
 }
 
@@ -236,7 +210,7 @@ export async function main(argv: string[], ctx: Context): Promise<number> {
       return 0;
     }
     if (command !== undefined && ROOT_ONLY.has(command) && !ctx.isRoot) {
-      ctx.err(`pipulse tls ${command} needs root: sudo pipulse tls ${command}`);
+      ctx.err(`pipulse tls ${command} needs root: ${sidecarTls(command)}`);
       return 1;
     }
     const run = () => dispatch(command, args, ctx);

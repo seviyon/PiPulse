@@ -112,13 +112,11 @@ const isTlsView = (value: unknown): boolean => {
   if (value['mode'] === 'http') {
     return (
       oneOf('env', 'state', 'default')(value['reason']) &&
-      optional(oneOf('https', 'legacy-http'))(value['stateMode']) &&
-      optional(bool)(value['inContainer'])
+      optional(oneOf('https', 'legacy-http'))(value['stateMode'])
     );
   }
   if (value['mode'] !== 'https') return false;
   return shape({
-    inContainer: optional(bool),
     source: oneOf('operator', 'generated'),
     validity: oneOf('valid', 'expiring-soon', 'expired', 'not-yet-valid'),
     notBefore: num,

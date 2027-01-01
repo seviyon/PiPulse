@@ -37,7 +37,7 @@ If the Pi uses chrony or ntpd instead of systemd-timesyncd, set `PIPULSE_TLS_CLO
 
 The default on a fresh install. The `pipulse-tls` sidecar makes a certificate authority (CA) for this host and a certificate from it, and the server starts on HTTPS. With an existing database from an HTTP install nothing changes by itself: the CA is prepared and the server stays on HTTP until you enable HTTPS.
 
-Where these pages and the program's own messages say `sudo pipulse tls <command>`, run it in a container. Reading commands use the server container; commands that change the CA or the mode use the sidecar, followed by `docker compose restart pipulse`:
+`pipulse tls <command>` runs in a container. Reading commands use the server container; commands that change the CA or the mode use the sidecar, followed by `docker compose restart pipulse`:
 
 ```bash
 docker compose logs pipulse-tls                                  # the CA fingerprint and what it covers

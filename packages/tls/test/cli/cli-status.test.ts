@@ -68,7 +68,9 @@ describe('main', () => {
   it('refuses root-only commands without root, and says how', async () => {
     const user = testContext(dir, { isRoot: false });
     expect(await main(['init'], user)).toBe(1);
-    expect(user.errors).toEqual(['pipulse tls init needs root: sudo pipulse tls init']);
+    expect(user.errors).toEqual([
+      'pipulse tls init needs root: docker compose run --rm pipulse-tls pipulse tls init'
+    ]);
   });
 });
 
@@ -289,7 +291,7 @@ describe('status', () => {
     // The release default is to refuse: status says so and prints the fix line.
     expect(text).toMatch(/Mode: +PiPulse would refuse to start — not chosen \(no state\.json\)/);
     expect(text).toContain(`problem: ${REFUSE_LINE}`);
-    expect(text).toContain('none yet (sudo pipulse tls init)');
+    expect(text).toContain('none yet (docker compose run --rm pipulse-tls pipulse tls init)');
     expect(text).toMatch(/Last renewal\n {2}none recorded/);
   });
 
@@ -300,10 +302,14 @@ describe('status', () => {
     const text = ctx.lines.join('\n');
     const fp = new X509Certificate(readFileSync(paths(ctx.layout).publicCa)).fingerprint256;
     expect(text).toContain(`CA:        SHA-256 ${fp}`);
-    expect(text).toContain('HTTPS is ready: sudo pipulse tls enable');
+    expect(text).toContain(
+      'HTTPS is ready: docker compose run --rm pipulse-tls pipulse tls enable'
+    );
     expect(text).toContain('DNS access: covered (io, io.local, localhost)');
     expect(text).toContain('IP access: not covered');
-    expect(text).toContain('How to change scope: sudo pipulse tls new-ca --subnet 192.168.1.0/24');
+    expect(text).toContain(
+      'How to change scope: docker compose run --rm pipulse-tls pipulse tls new-ca --subnet 192.168.1.0/24'
+    );
     expect(text).toMatch(/names: io, io\.local, localhost, 127\.0\.0\.1, ::1/);
     // The test clock is fixed when the file loads, but openssl stamps the leaf with the real time
     // it runs, which on a busy machine is seconds later: a fresh 90-day leaf reads 89 or 90.
@@ -340,7 +346,7 @@ describe('status', () => {
 
   it('gives the Docker scope command inside a container', async () => {
     await makeCa();
-    const docker = testContext(dir, { inContainer: true });
+    const docker = testContext(dir, {});
     await main(['status'], docker);
     expect(docker.lines.join('\n')).toContain(
       'How to change scope: docker compose run --rm pipulse-tls pipulse tls new-ca --subnet 192.168.1.0/24 --yes'
@@ -393,6 +399,6 @@ describe('export-ca', () => {
   });
   it('explains that there is no CA yet', async () => {
     expect(await main(['export-ca'], ctx)).toBe(1);
-    expect(ctx.errors.join('\n')).toContain('sudo pipulse tls init');
+    expect(ctx.errors.join('\n')).toContain('docker compose run --rm pipulse-tls pipulse tls init');
   });
 });

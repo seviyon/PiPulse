@@ -1,3 +1,4 @@
+import { sidecarTls } from '../common/commands.js';
 import { parseArgs } from 'node:util';
 import {
   ANCHOR_HOLD_MS,
@@ -23,14 +24,7 @@ import {
   writeLeaf,
   type LeafCheck
 } from '../ca/material.js';
-import {
-  isoDate,
-  nativeLayoutProblem,
-  operatorConfigured,
-  reportOutside,
-  usage,
-  type Context
-} from './cli-common.js';
+import { isoDate, operatorConfigured, reportOutside, usage, type Context } from './cli-common.js';
 
 const DAY_MS = 86_400_000;
 export const RENEW_BEFORE_MS = 30 * DAY_MS;
@@ -86,12 +80,13 @@ export function renewDue(input: {
  * last good result while every hourly run fails.
  */
 export function recordRenewLockFailure(ctx: Context, reason: string): void {
-  const folder = nativeLayoutProblem(ctx) ? ctx.defaultTlsDir : ctx.layout.tlsDir;
   try {
-    writeRenewStatus(
-      { ...ctx.layout, tlsDir: folder, caRoot: folder },
-      { version: 1, lastAttempt: ctx.now(), result: 'failed', reason: reason.slice(0, 300) }
-    );
+    writeRenewStatus(ctx.layout, {
+      version: 1,
+      lastAttempt: ctx.now(),
+      result: 'failed',
+      reason: reason.slice(0, 300)
+    });
   } catch (error) {
     ctx.err(`warning: could not write renew-status.json: ${(error as Error).message}`);
   }
@@ -120,23 +115,6 @@ export async function renew(ctx: Context, args: string[]): Promise<number> {
     ctx.out('not due: an operator certificate is in use (PiPulse never renews it)');
     return 0;
   }
-  const folderProblem = nativeLayoutProblem(ctx);
-  if (folderProblem) {
-    // The renew unit can write only the default folder: record the refusal there, where
-    // `status` looks. If even that fails, the non-zero exit and stderr put it in the journal.
-    try {
-      writeRenewStatus(
-        { ...layout, tlsDir: ctx.defaultTlsDir, caRoot: ctx.defaultTlsDir },
-        { version: 1, lastAttempt: now, result: 'failed', reason: folderProblem.slice(0, 300) }
-      );
-    } catch (error) {
-      ctx.err(
-        `could not record the failure in ${ctx.defaultTlsDir}/renew-status.json: ${(error as Error).message}`
-      );
-    }
-    ctx.err(`renewal failed: ${folderProblem}`);
-    return 1;
-  }
   // A corrupt journal or a failed recovery is recorded like any other failure: otherwise
   // renew-status.json keeps its last good result while every hourly run fails.
   let check: ReturnType<typeof checkCa>;
@@ -161,12 +139,12 @@ export async function renew(ctx: Context, args: string[]): Promise<number> {
       orphaned = true; // can't tell: don't claim all is well
     }
     if (orphaned) {
-      const reason = 'there is no CA but a certificate or mode is in place: sudo pipulse tls init';
+      const reason = `there is no CA but a certificate or mode is in place: ${sidecarTls('init')}`;
       record('failed', reason);
       ctx.err(`renewal failed: ${reason}`);
       return 1;
     }
-    ctx.out('there is no generated certificate here: sudo pipulse tls init makes one');
+    ctx.out(`there is no generated certificate here: ${sidecarTls('init')} makes one`);
     return 0;
   }
   if (check.kind === 'partial') {
@@ -222,7 +200,7 @@ export async function renew(ctx: Context, args: string[]): Promise<number> {
       const note =
         leaf.kind === 'ok'
           ? leaf.notAfter >= ca.notAfter
-            ? `valid until ${isoDate(leaf.notAfter)}, when the CA expires: sudo pipulse tls new-ca`
+            ? `valid until ${isoDate(leaf.notAfter)}, when the CA expires: ${sidecarTls('new-ca')}`
             : `valid until ${isoDate(leaf.notAfter)}`
           : '';
       record('not-due', note);

@@ -66,10 +66,6 @@ export const DEFAULT_TIMESYNC_DIR = '/run/systemd/timesync';
 export const RELEASE_DEFAULT: Mode | 'refuse' = 'refuse';
 
 export const REFUSE_LINE =
-  'no HTTPS certificate is set up: set PIPULSE_TLS_CERT and PIPULSE_TLS_KEY (on a Pi install: sudo pipulse tls init), or PIPULSE_TLS=off';
-
-/** The same refusal inside the image, where `pipulse tls init` is not the way out. */
-export const REFUSE_LINE_CONTAINER =
   'no HTTPS certificate is set up: use the current compose.yaml (its pipulse-tls service makes one), set PIPULSE_TLS_CERT and PIPULSE_TLS_KEY, or set PIPULSE_TLS=off';
 
 /**
@@ -173,9 +169,7 @@ export function readTlsConfig(
   } else if (options.releaseDefault === 'refuse') {
     // An operator certificate is exactly what the fix line asks for: serve it.
     if (certPath === undefined) {
-      throw new TlsConfigError(
-        env['PIPULSE_IN_CONTAINER'] === 'true' ? REFUSE_LINE_CONTAINER : REFUSE_LINE
-      );
+      throw new TlsConfigError(REFUSE_LINE);
     }
     mode = 'https';
     modeReason = 'default';

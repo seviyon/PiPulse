@@ -1,3 +1,4 @@
+import { serverTls, sidecarTls } from '../common/commands.js';
 import { basename, join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { opensslVersion } from '../ca/issue.js';
@@ -29,7 +30,6 @@ import {
   UsageError,
   confirm,
   ensureTlsDirs,
-  nativeLayoutProblem,
   operatorConfigured,
   printCa,
   reportOutside,
@@ -83,11 +83,6 @@ export async function newCa(ctx: Context, args: string[]): Promise<number> {
     ctx.err(
       'an operator certificate is in use (PIPULSE_TLS_CERT/PIPULSE_TLS_KEY): there is no managed CA to replace'
     );
-    return 1;
-  }
-  const folderProblem = nativeLayoutProblem(ctx);
-  if (folderProblem) {
-    ctx.err(`not replacing the CA: ${folderProblem}`);
     return 1;
   }
   recover(layout, ctx.hook);
@@ -249,7 +244,7 @@ export async function newCa(ctx: Context, args: string[]): Promise<number> {
     printCa(ctx);
     if (backup)
       ctx.out(
-        `The previous CA is kept as ${backup} (sudo pipulse tls restore-ca ${backup} brings it back).`
+        `The previous CA is kept as ${backup} (${sidecarTls(`restore-ca ${backup}`)} brings it back).`
       );
     return 0;
   } finally {
@@ -263,7 +258,7 @@ export async function restoreCa(ctx: Context, args: string[]): Promise<number> {
   );
   if (positionals.length !== 1)
     throw new UsageError(
-      'restore-ca needs one backup, e.g. ca.old-20261001T101500Z (see sudo pipulse tls status)'
+      `restore-ca needs one backup, e.g. ca.old-20261001T101500Z (see ${serverTls('status')})`
     );
   const name = basename(positionals[0]!);
   if (!BACKUP_NAME.test(name))
@@ -273,11 +268,6 @@ export async function restoreCa(ctx: Context, args: string[]): Promise<number> {
     ctx.err(
       'an operator certificate is in use (PIPULSE_TLS_CERT/PIPULSE_TLS_KEY): there is no managed CA to restore'
     );
-    return 1;
-  }
-  const folderProblem = nativeLayoutProblem(ctx);
-  if (folderProblem) {
-    ctx.err(`not restoring the CA: ${folderProblem}`);
     return 1;
   }
   recover(layout, ctx.hook);
@@ -303,7 +293,7 @@ export async function restoreCa(ctx: Context, args: string[]): Promise<number> {
   ctx.out(`Restoring the CA with SHA-256 ${restored.ca.fingerprint}:`);
   for (const line of consequenceText(restored.ca.constraints)) ctx.out(line);
   ctx.out(
-    'Devices that still trust this CA work again at once; the others must trust it (sudo pipulse tls export-ca).'
+    `Devices that still trust this CA work again at once; the others must trust it (${serverTls('export-ca')}).`
   );
   if (!(await confirm(ctx, values.yes, 'Restore this CA?'))) {
     ctx.err('nothing changed');

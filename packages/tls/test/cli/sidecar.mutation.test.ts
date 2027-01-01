@@ -18,7 +18,7 @@ import { tempDir } from '../helpers.js';
 let dir: string;
 let ready: string;
 const docker = (overrides = {}): TestContext => {
-  const ctx = testContext(join(dir, 'tls'), { inContainer: true, ...overrides });
+  const ctx = testContext(join(dir, 'tls'), overrides);
   ctx.layout = { ...ctx.layout, caRoot: join(dir, 'tls-ca') };
   ctx.env['PIPULSE_DB_PATH'] = join(dir, 'data', 'pipulse.sqlite');
   return ctx;

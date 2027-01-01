@@ -50,7 +50,7 @@ describe('GET /api/config', () => {
     });
     expect(body.plugins).toEqual([]);
     expect(body.rules).toEqual([]);
-    expect(body.tls).toEqual({ mode: 'http', reason: 'default', inContainer: false });
+    expect(body.tls).toEqual({ mode: 'http', reason: 'default' });
     // The Pi's clock and time since boot are read on every request, never cached.
     expect(body.serverTime).toBeGreaterThanOrEqual(before);
     expect(body.serverTime).toBeLessThanOrEqual(Date.now());
@@ -59,7 +59,7 @@ describe('GET /api/config', () => {
   });
 
   it('serves what it is given', async () => {
-    const tls: TlsView = { mode: 'http', reason: 'env', inContainer: true };
+    const tls: TlsView = { mode: 'http', reason: 'env' };
     const node = { version: '22.0.0', line: 22, supportEnds: '2027-04-30', ended: false };
     const body = (
       await get('/api/config', {

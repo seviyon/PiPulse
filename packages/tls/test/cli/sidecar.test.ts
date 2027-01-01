@@ -12,7 +12,7 @@ import { takeSnapshot, type Snapshot } from '../snapshot.js';
 let dir: string;
 let ready: string;
 const dockerIn = (root: string, overrides = {}): TestContext => {
-  const ctx = testContext(join(root, 'tls'), { inContainer: true, ...overrides });
+  const ctx = testContext(join(root, 'tls'), overrides);
   ctx.layout = { ...ctx.layout, caRoot: join(root, 'tls-ca') };
   ctx.env['PIPULSE_DB_PATH'] = join(root, 'data', 'pipulse.sqlite');
   return ctx;

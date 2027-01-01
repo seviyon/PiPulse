@@ -1,4 +1,4 @@
-import { chmodSync, existsSync, mkdirSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { main } from '../../src/cli.js';
@@ -28,61 +28,18 @@ afterEach(() => rmSync(dir, { recursive: true, force: true }));
 describe('enable', () => {
   it('refuses without a CA', async () => {
     expect(await main(['enable', '--yes'], ctx)).toBe(1);
-    expect(ctx.errors.join('\n')).toContain('sudo pipulse tls init');
+    expect(ctx.errors.join('\n')).toContain('docker compose run --rm pipulse-tls pipulse tls init');
   });
 
-  it('switches to HTTPS, restarts, checks health, and says what changed', async () => {
+  it('switches to HTTPS and says what changed and what to restart', async () => {
     initialised.restore(dir);
     const run = testContext(dir);
     expect(await main(['enable', '--yes'], run)).toBe(0);
     expect(readState(ctx.layout)).toBe('https');
-    expect(run.restarts).toBe(1);
     const text = run.lines.join('\n');
-    expect(text).toContain('https://io:8889');
+    expect(text).toContain('docker compose restart pipulse');
     expect(text).toContain('Old http:// bookmarks now fail');
     expect(text).toMatch(/CA SHA-256/);
-  });
-
-  it('puts the previous mode back when HTTPS does not come up healthy', async () => {
-    initialised.restore(dir);
-    writeState(ctx.layout, 'legacy-http');
-    let calls = 0;
-    const run = testContext(dir, {
-      health: async () =>
-        calls++ === 0
-          ? { code: 2, message: 'TLS verification failed: CERT_HAS_EXPIRED' }
-          : { code: 0, message: 'healthy' }
-    });
-    expect(await main(['enable', '--yes'], run)).toBe(1);
-    expect(readState(ctx.layout)).toBe('legacy-http');
-    expect(run.restarts).toBe(2);
-    expect(run.errors.join('\n')).toMatch(
-      /CERT_HAS_EXPIRED[\s\S]*back on legacy-http, which is healthy/
-    );
-  });
-
-  it('removes state.json again when there was none, and gives up waiting after 30 s', async () => {
-    initialised.restore(dir);
-    const run = testContext(dir, { health: async () => ({ code: 1, message: 'not answering' }) });
-    expect(await main(['enable', '--yes'], run)).toBe(1);
-    expect(existsSync(paths(ctx.layout).state)).toBe(false);
-  });
-
-  it('treats a failing restart as a failed switch: the old mode goes back, restarted and checked', async () => {
-    initialised.restore(dir);
-    writeState(ctx.layout, 'legacy-http');
-    let restarts = 0;
-    const run = testContext(dir, {
-      restart: async () => {
-        if (restarts++ === 0) throw new Error('Job for pipulse.service failed');
-      }
-    });
-    expect(await main(['enable', '--yes'], run)).toBe(1);
-    expect(readState(ctx.layout)).toBe('legacy-http');
-    expect(restarts).toBe(2);
-    expect(run.errors.join('\n')).toMatch(
-      /restart failed: Job for pipulse.service failed[\s\S]*back on legacy-http, which is healthy/
-    );
   });
 
   it('refuses while PIPULSE_TLS=off would override it', async () => {
@@ -92,14 +49,6 @@ describe('enable', () => {
     expect(await main(['enable', '--yes'], run)).toBe(1);
     expect(run.errors.join('\n')).toContain('PIPULSE_TLS=off');
     expect(readState(ctx.layout)).toBeUndefined();
-  });
-
-  it('in a container writes the state and asks for a restart instead', async () => {
-    initialised.restore(dir);
-    const run = testContext(dir, { inContainer: true });
-    expect(await main(['enable', '--yes'], run)).toBe(0);
-    expect(run.restarts).toBe(0);
-    expect(run.lines.join('\n')).toContain('docker compose restart pipulse');
   });
 });
 
@@ -122,39 +71,7 @@ describe('enable leaves things alone until confirmed, and when nothing is to do'
     writeState(ctx.layout, 'https');
     const run = testContext(dir);
     expect(await main(['enable', '--yes'], run)).toBe(0);
-    expect(run.restarts).toBe(0);
     expect(run.lines.join('\n')).toContain('already on and healthy');
-  });
-
-  it('still switches (restarts) when state says https but the server is not healthy', async () => {
-    initialised.restore(dir);
-    writeState(ctx.layout, 'https');
-    let calls = 0;
-    const run = testContext(dir, {
-      health: async () =>
-        calls++ === 0 ? { code: 1, message: 'not answering' } : { code: 0, message: 'healthy' }
-    });
-    expect(await main(['enable', '--yes'], run)).toBe(0);
-    expect(run.restarts).toBe(1);
-  });
-
-  it('reports a failed put-back instead of losing the reason', async () => {
-    if (process.getuid?.() === 0) return;
-    initialised.restore(dir);
-    const run = testContext(dir, {
-      health: async () => ({ code: 1, message: 'not answering' }),
-      restart: async () => {
-        chmodSync(dir, 0o500); // the folder can't be written: putBack fails
-      }
-    });
-    try {
-      expect(await main(['enable', '--yes'], run)).toBe(1);
-    } finally {
-      chmodSync(dir, 0o700);
-    }
-    const errors = run.errors.join('\n');
-    expect(errors).toMatch(/did not come up healthy as https \(not answering\)/);
-    expect(errors).toMatch(/could NOT put state\.json back/);
   });
 });
 
@@ -198,7 +115,6 @@ describe('enable and disable over an operator certificate with no TLS folder yet
     writeFileSync(ca, fixture('root-ca.crt'), { mode: 0o644 });
     const run = testContext(dir, {
       layout: { ...ctx.layout, tlsDir: tls, caRoot: tls },
-      defaultTlsDir: tls,
       env: {
         PIPULSE_TLS_DIR: tls,
         PIPULSE_TLS_CERT: cert,
@@ -225,7 +141,6 @@ describe('enable over a certificate browsers would refuse', () => {
     expect(await main(['enable', '--yes'], later)).toBe(1);
     expect(later.errors.join('\n')).toMatch(/the certificate expired on .*renew --force/);
     expect(readState(ctx.layout)).toBeUndefined();
-    expect(later.restarts).toBe(0);
   });
 
   it('refuses a certificate that is not valid yet, pointing at the clock', async () => {
@@ -238,19 +153,6 @@ describe('enable over a certificate browsers would refuse', () => {
   });
 });
 
-describe('a refused TLS folder', () => {
-  it('is not touched by enable or disable (no recovery, no temp-file cleanup)', async () => {
-    mkdirSync(join(dir, 'default'));
-    const stray = join(dir, '.leaf.pem.0123456789abcdef.tmp');
-    writeFileSync(stray, 'x');
-    const native = testContext(dir, { defaultTlsDir: join(dir, 'default') });
-    expect(await main(['enable', '--yes'], native)).toBe(1);
-    // disable only writes state.json (where the server reads it): allowed, but it runs no recovery.
-    expect(await main(['disable', '--yes'], native)).toBe(0);
-    expect(existsSync(stray)).toBe(true);
-  });
-});
-
 describe('disable', () => {
   it('needs --allow-insecure when sign-in is configured', async () => {
     writeState(ctx.layout, 'https');
@@ -260,15 +162,6 @@ describe('disable', () => {
     expect(readState(ctx.layout)).toBe('https');
     expect(await main(['disable', '--yes', '--allow-insecure'], ctx)).toBe(0);
     expect(readState(ctx.layout)).toBe('legacy-http');
-  });
-
-  it('keeps the certificates and rolls back if HTTP does not come up', async () => {
-    initialised.restore(dir);
-    writeState(ctx.layout, 'https');
-    const run = testContext(dir, { health: async () => ({ code: 1, message: 'not answering' }) });
-    expect(await main(['disable', '--yes'], run)).toBe(1);
-    expect(readState(ctx.layout)).toBe('https');
-    expect(existsSync(paths(ctx.layout).bundle)).toBe(true);
   });
 
   it('refuses while PIPULSE_TLS=on would override it', async () => {

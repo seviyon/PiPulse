@@ -95,8 +95,7 @@ function serve(initial: LoadedCertificate, next = initial) {
   const app = buildServer(db, {
     tls: () =>
       tlsView(config(), provider, Date.now(), {
-        extras: readGeneratedExtras(dir),
-        inContainer: false
+        extras: readGeneratedExtras(dir)
       })
   });
   return {

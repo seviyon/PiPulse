@@ -30,8 +30,7 @@ export function registerHealthRoutes(
   // Pi has no RTC, so a boot time computed before NTP syncs stays wrong by
   // however far the clock later jumps.
   const health = options.health ?? createHealth(db);
-  const readTls =
-    options.tls ?? ((): TlsView => ({ mode: 'http', reason: 'default', inContainer: false }));
+  const readTls = options.tls ?? ((): TlsView => ({ mode: 'http', reason: 'default' }));
   app.get('/api/health', async (_request, reply) => {
     const body = healthBody(health.check(), readTls(), options.auth?.passwordHash !== undefined);
     return body.status === 'failing' ? reply.status(503).send(body) : body;

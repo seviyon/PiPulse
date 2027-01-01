@@ -150,12 +150,6 @@ describe('status of a generated CA that is damaged', () => {
       `Backups:   ca.old-20260101T000000Z (SHA-256 ${'AA:'.repeat(8).slice(0, 23)}…)`
     );
   });
-
-  it('names a TLS folder that is not the native one', async () => {
-    await makeCa();
-    const off = testContext(dir, { defaultTlsDir: '/etc/pipulse/tls' });
-    expect(text(collectStatus(off), off)).toMatch(/problem: PIPULSE_TLS_DIR=/);
-  });
 });
 
 describe('the mode line', () => {

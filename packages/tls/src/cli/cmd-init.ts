@@ -1,3 +1,4 @@
+import { serverTls, sidecarTls } from '../common/commands.js';
 import { statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { parseArgs } from 'node:util';
@@ -30,9 +31,7 @@ import { recover } from '../ca/journal.js';
 import {
   confirm,
   isoDate,
-  ensureStateDirs,
   ensureTlsDirs,
-  nativeLayoutProblem,
   operatorConfigured,
   tlsOff,
   printCa,
@@ -92,7 +91,7 @@ export async function init(ctx: Context, args: string[]): Promise<number> {
   if (tlsOff(ctx.env)) {
     ctx.out('PIPULSE_TLS=off: plain HTTP; no CA made');
     if (readState(ctx.layout) === undefined) {
-      ensureStateDirs(ctx);
+      ensureTlsDirs(ctx.layout, ctx.hook);
       writeState(ctx.layout, 'legacy-http', ctx.hook);
     }
     return 0;
@@ -131,31 +130,25 @@ export async function init(ctx: Context, args: string[]): Promise<number> {
     if (code !== 0) return code;
     if (markerExists && !hadCa) {
       ctx.err(
-        `warning: this data was served over HTTPS before but its TLS folder is gone: a new CA was made, so every device must trust the new CA (${
-          ctx.inContainer
-            ? 'docker compose exec pipulse pipulse tls export-ca'
-            : 'sudo pipulse tls export-ca'
-        })`
+        `warning: this data was served over HTTPS before but its TLS folder is gone: a new CA was made, so every device must trust the new CA (${serverTls('export-ca')})`
       );
     }
-    ensureStateDirs(ctx); // an operator certificate leaves material() before any folder exists
+    ensureTlsDirs(ctx.layout, ctx.hook); // an operator certificate leaves material() before any folder exists
     writeState(ctx.layout, 'https', ctx.hook);
     return 0;
   }
   if (code !== 0) {
     ctx.err(
-      'warning: HTTPS is not prepared (see above); PiPulse stays on plain HTTP. Try again later with: sudo pipulse tls init'
+      `warning: HTTPS is not prepared (see above); PiPulse stays on plain HTTP. Try again later with: ${sidecarTls('init')}`
     );
   }
-  ensureStateDirs(ctx);
+  ensureTlsDirs(ctx.layout, ctx.hook);
   writeState(ctx.layout, 'legacy-http', ctx.hook);
   // With an operator certificate configured the environment decides the transport, so
   // "not switched on" would be wrong (a 6b-1 install with PIPULSE_TLS=on keeps serving HTTPS).
   if (code === 0 && !operatorConfigured(ctx.env)) {
     ctx.out(
-      ctx.inContainer
-        ? 'HTTPS is ready but not switched on (this is an upgrade): docker compose run --rm pipulse-tls pipulse tls enable --yes'
-        : 'HTTPS is ready but not switched on (this is an upgrade): sudo pipulse tls enable'
+      `HTTPS is ready but not switched on (this is an upgrade): ${sidecarTls('enable --yes')}`
     );
   }
   return 0;
@@ -168,11 +161,6 @@ async function material(ctx: Context, values: InitValues): Promise<number> {
       'operator certificate in use (PIPULSE_TLS_CERT/PIPULSE_TLS_KEY); managed CA not created'
     );
     return 0;
-  }
-  const folderProblem = nativeLayoutProblem(ctx);
-  if (folderProblem) {
-    ctx.err(`not creating a CA: ${folderProblem}`);
-    return 1;
   }
   recover(layout, ctx.hook);
   const subnets = values.subnet ?? subnetsSetting(ctx.env);
@@ -249,7 +237,7 @@ async function material(ctx: Context, values: InitValues): Promise<number> {
         .join(',');
       if (wanted !== [...ca.constraints.subnets].sort().join(',')) {
         ctx.err(
-          `warning: the CA already exists with IP scope [${ca.constraints.subnets.join(', ') || 'none'}]; init never replaces a CA. To change the scope: sudo pipulse tls new-ca --subnet …`
+          `warning: the CA already exists with IP scope [${ca.constraints.subnets.join(', ') || 'none'}]; init never replaces a CA. To change the scope: ${sidecarTls('new-ca --subnet …')}`
         );
       }
     }
