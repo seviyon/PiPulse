@@ -7,7 +7,7 @@
 [![Coverage](https://codecov.io/gh/seviyon/PiPulse/graph/badge.svg)](https://codecov.io/gh/seviyon/PiPulse)
 [![Node.js](https://img.shields.io/badge/node-%3E%3D22.13-339933?logo=nodedotjs&logoColor=white)](docs/install.md)
 [![TypeScript](https://img.shields.io/badge/TypeScript-end%20to%20end-3178C6?logo=typescript&logoColor=white)](docs/architecture.md)
-[![Raspberry Pi](https://img.shields.io/badge/Raspberry%20Pi-2%20and%20newer-C51A4A?logo=raspberrypi&logoColor=white)](docs/install.md)
+[![Raspberry Pi](https://img.shields.io/badge/Raspberry%20Pi-3%20and%20newer-C51A4A?logo=raspberrypi&logoColor=white)](docs/install.md)
 [![Renovate](https://img.shields.io/badge/renovate-enabled-brightgreen?logo=renovate)](renovate.json)
 [![Last commit](https://img.shields.io/github/last-commit/seviyon/PiPulse)](https://github.com/seviyon/PiPulse/commits/main)
 [![Open issues](https://img.shields.io/github/issues/seviyon/PiPulse)](https://github.com/seviyon/PiPulse/issues)
@@ -17,7 +17,7 @@
 A modern, from-scratch rewrite of [RPi-Monitor](https://github.com/RPi-Monitor/RPi-Monitor) — real-time system monitoring for a Raspberry Pi (or any Linux single-board computer), with a lightweight collector daemon, an embedded time-series store, and a fast web dashboard.
 
 
-> **Status: in daily use, still before 1.0.** All [roadmap](#roadmap) phases are done, and PiPulse has replaced RPi-Monitor on the reference Pi, a Raspberry Pi 2 (armv7l).
+> **Status: in daily use, still before 1.0.** All [roadmap](#roadmap) phases are done, and PiPulse has replaced RPi-Monitor on the reference Pi, a Raspberry Pi 2 (armv7l, since retired: releases are 64-bit only).
 
 ## Why
 
