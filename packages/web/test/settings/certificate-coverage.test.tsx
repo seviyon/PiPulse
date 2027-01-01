@@ -120,6 +120,17 @@ describe('CertificateSection (generated)', () => {
     );
   });
 
+  it('says when the renewal has not been checked yet', async () => {
+    await show(
+      generated({
+        renewal: { state: 'unknown', lastAttempt: null, result: null, reason: null }
+      })
+    );
+    expect(root.textContent).toContain(
+      'Renewal: not checked yet (the sidecar checks every 6 hours)'
+    );
+  });
+
   it('says so while the CA is being replaced, without showing the new scope', async () => {
     const tls: Record<string, unknown> = generated({
       ca: { state: 'transitional' },
