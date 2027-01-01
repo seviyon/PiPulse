@@ -162,7 +162,15 @@ describe('the mode line', () => {
     expect(text(report)).toContain('problem: PIPULSE_TLS must be "on" or "off"');
   });
 
-  it('points to sudo when a problem mentions unreadable files', () => {
+  it('says to fix the owner, not to use the sidecar, for an unreadable operator certificate', () => {
+    const report = collectStatus(ctx);
+    report.configured.source = 'operator';
+    report.configured.problem = 'PIPULSE_TLS_KEY: EACCES: permission denied';
+    expect(text(report)).toContain('chown 999:999 them in ./config');
+    expect(text(report)).not.toContain('pipulse-tls pipulse tls status');
+  });
+
+  it('points to the sidecar when a problem mentions unreadable files', () => {
     const report = collectStatus(ctx);
     report.configured.leafProblem = 'EACCES: permission denied';
     expect(text(report)).toContain('Some files are not readable by this user');
