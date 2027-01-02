@@ -13,22 +13,6 @@ export interface Status {
   label?: string;
 }
 
-/** vcgencmd get_throttled bits 0–3; the same conditions since boot sit 16 bits higher. */
-const throttleConditions = [
-  [0x1, 'under-voltage'],
-  [0x2, 'frequency capped'],
-  [0x4, 'throttled'],
-  [0x8, 'soft temperature limit']
-] as const;
-
-function describeThrottle(bits: number): string {
-  const text = throttleConditions
-    .filter(([bit]) => (bits & bit) !== 0)
-    .map(([, name]) => name)
-    .join(', ');
-  return text.charAt(0).toUpperCase() + text.slice(1);
-}
-
 const rank = { warning: 1, critical: 2 } as const;
 
 function holds(rule: Rule, value: number): boolean {
@@ -36,14 +20,6 @@ function holds(rule: Rule, value: number): boolean {
   if (rule.atMost !== undefined) return value <= rule.atMost;
   if (rule.bitsSet !== undefined) return (value & rule.bitsSet) !== 0;
   return false;
-}
-
-/** Throttle bits in words: happening now, else since boot, else the rule's own message. */
-function throttleLabel(rule: Rule, value: number): string {
-  const bits = value & (rule.bitsSet ?? 0);
-  if (bits & 0xf) return describeThrottle(bits & 0xf);
-  if ((bits >> 16) & 0xf) return `${describeThrottle((bits >> 16) & 0xf)} since boot`;
-  return rule.message;
 }
 
 /**
@@ -60,7 +36,7 @@ export function statusFor(rules: Rule[], metric: string, value: number): Status 
   if (!worst) return { level: 'ok' };
   return {
     level: worst.severity,
-    label: metric === 'throttled' ? throttleLabel(worst, value) : worst.message
+    label: worst.message
   };
 }
 

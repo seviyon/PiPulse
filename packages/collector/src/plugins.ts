@@ -1,7 +1,6 @@
 import os from 'node:os';
 import si, { type Systeminformation } from 'systeminformation';
 import type { CollectorPlugin } from './plugin.js';
-import { cpuVoltagePlugin, throttledPlugin } from './vcgencmd.js';
 import { swapIoPlugin } from './swap-io.js';
 
 export const cpuLoadPlugin: CollectorPlugin = {
@@ -160,8 +159,6 @@ export const cpuFrequencyPlugin: CollectorPlugin = {
   }
 };
 
-export { cpuVoltagePlugin, throttledPlugin };
-export { describePluginError, VcgencmdOutputError } from './vcgencmd.js';
 export { createSwapIoPlugin, swapIoPlugin, swapPages } from './swap-io.js';
 
 export const builtinPlugins: CollectorPlugin[] = [
@@ -169,8 +166,6 @@ export const builtinPlugins: CollectorPlugin[] = [
   loadPlugin,
   cpuTemperaturePlugin,
   cpuFrequencyPlugin,
-  cpuVoltagePlugin,
-  throttledPlugin,
   memoryUsedPlugin,
   swapUsedPlugin,
   swapIoPlugin,

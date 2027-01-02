@@ -88,22 +88,6 @@ export function builtinRules(cores: number, options: { certificate?: boolean } =
       message: 'CPU running hot'
     }),
     rule({
-      id: 'throttled_now',
-      metric: 'throttled',
-      bitsSet: 0xf,
-      forMs: MIN,
-      severity: 'critical',
-      message: 'Throttling now'
-    }),
-    rule({
-      id: 'throttled_before',
-      metric: 'throttled',
-      bitsSet: 0xf0000,
-      forMs: 0,
-      severity: 'warning',
-      message: 'Throttled since boot'
-    }),
-    rule({
       id: 'disk_filling',
       metric: 'disk_used',
       atLeast: 70,
@@ -380,6 +364,10 @@ function parseFile({ name, text }: RulesFile): Entry[] {
   });
 }
 
+/** Gone with the vcgencmd readings; a rules file from before may still name them. */
+const REMOVED_METRICS = new Set(['cpu_voltage', 'throttled']);
+const REMOVED_RULES = new Set(['throttled_now', 'throttled_before']);
+
 /** Why `rule` can't run on this host: an unknown metric, or a look-back beyond raw readings. */
 export function ruleProblem(
   rule: Rule,
@@ -392,7 +380,9 @@ export function ruleProblem(
   if (rule.metric !== '*' && !known.includes(rule.metric)) {
     return {
       field: 'metric',
-      message: `unknown metric "${rule.metric}" (known: ${known.join(', ')})`
+      message: REMOVED_METRICS.has(rule.metric)
+        ? `metric "${rule.metric}" was removed from PiPulse; delete this rule`
+        : `unknown metric "${rule.metric}" (known: ${known.join(', ')})`
     };
   }
   // A window shorter than one poll can fall between two readings and never decide.
@@ -431,6 +421,8 @@ export function resolveRules(options: {
   file?: RulesFile;
   /** HTTPS is on: the certificate rules are built in. */
   certificate?: boolean;
+  /** Told about a file entry that is ignored. */
+  onWarning?: (message: string) => void;
 }): Rule[] {
   const rules = new Map(
     builtinRules(options.cores, { certificate: options.certificate ?? false }).map((rule) => [
@@ -441,7 +433,12 @@ export function resolveRules(options: {
   if (options.file) {
     for (const entry of parseFile(options.file)) {
       if (entry.disabled) {
-        if (!rules.has(entry.id)) {
+        // Switching off a rule that is gone asks for nothing: don't stop monitoring over it.
+        if (!rules.has(entry.id) && REMOVED_RULES.has(entry.id)) {
+          options.onWarning?.(
+            `${options.file.name}: rule "${entry.id}" was removed from PiPulse; delete this entry`
+          );
+        } else if (!rules.has(entry.id)) {
           throw new AlertRulesError(
             `${options.file.name}: rule "${entry.id}" is disabled but no rule has that id`
           );

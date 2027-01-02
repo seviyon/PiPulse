@@ -31,16 +31,6 @@ export function Tile({
   windowMs,
   max
 }: TileProps) {
-  if (plugin.unavailable) {
-    return (
-      <section class="tile" aria-labelledby={`tile-${plugin.id}`}>
-        <div class="tile-head">
-          <h2 id={`tile-${plugin.id}`}>{plugin.label}</h2>
-        </div>
-        <p class="waiting">{plugin.unavailable}</p>
-      </section>
-    );
-  }
   if (!latest) {
     // Same rule as a stale value: three missed polls.
     const missing = now - waitingSince > plugin.intervalMs * 3;
@@ -61,8 +51,6 @@ export function Tile({
   const { text, unit } = formatValue(latest.value, plugin.unit);
   const status = statusFor(rules, plugin.id, latest.value);
   const stale = isStale(latest, plugin.intervalMs, now);
-  // A bitmask has no magnitude to meter or trend.
-  const isFlags = plugin.unit === 'flags';
 
   return (
     <section
@@ -81,7 +69,7 @@ export function Tile({
         )}
       </div>
       <div>
-        <p class={isFlags ? 'reading reading-text' : 'reading'}>
+        <p class="reading">
           <span class="value">{text}</span>
           <span class="unit">{unit}</span>
         </p>
@@ -105,7 +93,7 @@ export function Tile({
             {formatValue(max, plugin.unit).unit}
           </p>
         )}
-        {max !== undefined && !isFlags && (
+        {max !== undefined && (
           <div
             class="meter"
             role="meter"
@@ -120,15 +108,13 @@ export function Tile({
             />
           </div>
         )}
-        {!isFlags && (
-          <Sparkline
-            series={series}
-            unit={plugin.unit}
-            label={plugin.label}
-            end={now}
-            windowMs={windowMs}
-          />
-        )}
+        <Sparkline
+          series={series}
+          unit={plugin.unit}
+          label={plugin.label}
+          end={now}
+          windowMs={windowMs}
+        />
       </div>
     </section>
   );

@@ -38,8 +38,6 @@ describe('the built-in plugins as the dashboard and the API see them', () => {
       ['load_1', 'Load (1 min)', '', 30000],
       ['cpu_temperature', 'CPU temperature', '°C', 10000],
       ['cpu_frequency', 'CPU frequency', 'MHz', 10000],
-      ['cpu_voltage', expect.any(String), expect.any(String), expect.any(Number)],
-      ['throttled', expect.any(String), expect.any(String), expect.any(Number)],
       ['memory_used', 'Memory used', 'MB', 5000],
       ['swap_used', 'Swap used', '%', 10000],
       ['swap_io', expect.any(String), expect.any(String), expect.any(Number)],

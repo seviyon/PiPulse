@@ -190,8 +190,7 @@ describe('Config', () => {
       { label: 'x', unit: '%', intervalMs: 1 },
       { id: 1, label: 'x', unit: '%', intervalMs: 1 },
       { id: 'a', label: 'x', unit: '%', intervalMs: 'soon' },
-      { id: 'a', label: 'x', unit: '%', intervalMs: Infinity },
-      { id: 'a', label: 'x', unit: '%', intervalMs: 1, unavailable: 5 }
+      { id: 'a', label: 'x', unit: '%', intervalMs: Infinity }
     ]) {
       expect(isConfig({ ...config, plugins: [plugin] })).toBe(false);
     }

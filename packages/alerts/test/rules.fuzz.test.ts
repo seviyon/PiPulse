@@ -44,7 +44,7 @@ const message = fc
   .tuple(fc.constantFrom('x', 'CPU hot', 'é', '日本'), fc.string({ maxLength: 30 }))
   .map(([a, b]) => a + b);
 const severity = fc.constantFrom('warning', 'critical');
-const metric = fc.oneof(fc.constantFrom('cpu_load', 'disk_used', 'throttled'), id);
+const metric = fc.oneof(fc.constantFrom('cpu_load', 'disk_used'), id);
 const seconds = fc.integer({ min: 1, max: 400 });
 // durationText writes whole seconds, minutes, hours or days: these round-trip exactly.
 const duration = (allowZero: boolean) =>
@@ -342,7 +342,6 @@ describe('resolveRules and readRulesFile', () => {
       'cpu_load',
       'load_1',
       'cpu_temperature',
-      'throttled',
       'swap_used',
       'swap_io',
       'disk_used',
@@ -379,7 +378,7 @@ describe('resolveRules and readRulesFile', () => {
           expect(result).toBeInstanceOf(AlertRulesError);
         } else {
           accepted++;
-          expect(result).toBeGreaterThanOrEqual(13);
+          expect(result).toBeGreaterThanOrEqual(11);
         }
       }),
       fuzz(2000)
@@ -388,7 +387,7 @@ describe('resolveRules and readRulesFile', () => {
   });
 
   it('accepts a rules file of generated valid rules on known metrics', async () => {
-    const known = fc.constantFrom('cpu_load', 'disk_used', 'throttled');
+    const known = fc.constantFrom('cpu_load', 'disk_used');
     await fc.assert(
       fc.property(
         fc.uniqueArray(

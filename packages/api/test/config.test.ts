@@ -29,7 +29,6 @@ describe('loadConfig', () => {
     expect(config.host).toBe('0.0.0.0');
     expect(config.allowedOrigins).toEqual([]);
     expect(config.allowedHosts).toEqual([]);
-    expect(config.inContainer).toBe(false);
     expect(config.hstsSeconds).toBeUndefined();
     expect(config.tls.mode).toBe('http');
     expect(config.auth.protectReads).toBe(false);
@@ -42,7 +41,6 @@ describe('loadConfig', () => {
       PIPULSE_PORT: '0',
       PIPULSE_ALLOWED_ORIGINS: ' https://a.lan , ,https://b.lan ',
       PIPULSE_ALLOWED_HOSTS: 'io.lan',
-      PIPULSE_IN_CONTAINER: 'true',
       PIPULSE_HOST_ROOT: '/host',
       PIPULSE_WEB_DIR: '/srv/web',
       PIPULSE_RUNTIME_DIR: '/run/x',
@@ -53,7 +51,6 @@ describe('loadConfig', () => {
       host: '127.0.0.1',
       port: 0,
       allowedOrigins: ['https://a.lan', 'https://b.lan'],
-      inContainer: true,
       hostRoot: '/host',
       webDir: '/srv/web',
       runtimeDir: '/run/x',

@@ -5,15 +5,12 @@ import * as collector from '../src/index.js';
 const EXPORTS = [
   'MAX_INTERVAL_MS',
   'PLUGIN_API_VERSION',
-  'VcgencmdOutputError',
   'bootUsedPlugin',
   'builtinPlugins',
   'cpuFrequencyPlugin',
   'cpuLoadPlugin',
   'cpuTemperaturePlugin',
-  'cpuVoltagePlugin',
   'createSwapIoPlugin',
-  'describePluginError',
   'diskUsedPlugin',
   'hostOverrides',
   'loadPlugin',
@@ -26,7 +23,6 @@ const EXPORTS = [
   'swapIoPlugin',
   'swapPages',
   'swapUsedPlugin',
-  'throttledPlugin',
   'validatePlugin'
 ];
 
@@ -41,8 +37,6 @@ describe('the package entry', () => {
       'load_1',
       'cpu_temperature',
       'cpu_frequency',
-      'cpu_voltage',
-      'throttled',
       'memory_used',
       'swap_used',
       'swap_io',

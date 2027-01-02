@@ -39,4 +39,4 @@ It runs three services. `pipulse-tls-init` is a one-shot that sets the owners an
 - **An old `compose.yaml` without the `pipulse-tls` service** makes the server stop at start with "no HTTPS certificate is set up" and restart in a loop. Use the current [`compose.yaml`](../compose.yaml) (your database volume is kept), or keep the old file and add `PIPULSE_TLS=off` to its environment.
 - `PIPULSE_TLS=off` in `pipulse.env` makes the sidecar make no CA and the server serve HTTP.
 
-The compose file shares the host's network and mounts `/boot/firmware`, `/etc/os-release` and the Pi model read-only, so the readings are the host's, not the container's; core voltage and throttling need the Pi firmware and show "Not available in Docker". The server's health check (`/api/health`) shows up in Docker, Dockhand and Portainer. Keep it on your LAN.
+The compose file shares the host's network and mounts `/boot/firmware`, `/etc/os-release` and the Pi model read-only, so the readings are the host's, not the container's. The server's health check (`/api/health`) shows up in Docker, Dockhand and Portainer. Keep it on your LAN.

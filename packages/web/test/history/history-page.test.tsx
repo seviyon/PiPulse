@@ -37,7 +37,6 @@ const config: Config = {
   device: { hostname: 'Io', platform: 'linux', arch: 'arm' },
   plugins: [
     { id: 'cpu_load', label: 'CPU load', unit: '%', intervalMs: 5000 },
-    { id: 'throttled', label: 'Throttling', unit: 'flags', intervalMs: 10000 },
     { id: 'network_rx', label: 'Network received', unit: 'B/s', intervalMs: 5000 },
     { id: 'network_tx', label: 'Network sent', unit: 'B/s', intervalMs: 5000 }
   ]
@@ -118,7 +117,7 @@ afterEach(() => {
 });
 
 describe('<HistoryPage>', () => {
-  it('draws one chart per group, skipping flags, with network directions together', async () => {
+  it('draws one chart per group, with network directions together', async () => {
     render(<HistoryPage config={config} range="24h" now={() => NOW} />, root);
     await eventually(() => expect(root.textContent).toContain('1-minute averages'));
 

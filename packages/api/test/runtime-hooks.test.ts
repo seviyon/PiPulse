@@ -189,7 +189,6 @@ describe('what startServer prints once it listens', () => {
   it('points at the compose command when HTTPS is prepared but not switched on', async () => {
     await start({}, (config) => ({
       ...config,
-      inContainer: true,
       tls: { ...config.tls, modeReason: 'state', stateMode: 'legacy-http' }
     }));
     expect(printed(log)).toContain(
@@ -219,28 +218,6 @@ describe('what startServer prints once it listens', () => {
 });
 
 describe('what startServer takes from the config', () => {
-  it('marks the firmware plugins unavailable in a container and does not run them', async () => {
-    const polled: string[] = [];
-    const plugins = builtinPlugins.map((builtin) => ({
-      ...builtin,
-      collect: async () => (polled.push(builtin.id), 1)
-    }));
-    const server = await start({}, (config) => ({ ...config, inContainer: true }), {
-      plugins,
-      device
-    });
-    const { port } = server.address();
-    const body = (await (await fetch(`http://127.0.0.1:${port}/api/config`)).json()) as {
-      plugins: Array<{ id: string; unavailable?: string }>;
-    };
-    expect(body.plugins.find((p) => p.id === 'cpu_voltage')?.unavailable).toBe(
-      'Not available in Docker'
-    );
-    expect(body.plugins.find((p) => p.id === 'cpu_load')?.unavailable).toBeUndefined();
-    expect(polled).not.toContain('cpu_voltage');
-    expect(polled).toContain('cpu_load');
-  });
-
   it("serves the dashboard's folder when it exists", async () => {
     mkdirSync(join(dir, 'web'));
     writeFileSync(join(dir, 'web', 'index.html'), '<title>dash</title>');
@@ -491,12 +468,11 @@ describe('what each part is told about the plugins', () => {
   const idsAndIntervals = (list: Array<{ id: string; intervalMs: number }>) =>
     list.map(({ id, intervalMs }) => ({ id, intervalMs }));
 
-  it('gives the rules and the engine the metrics of the plugins, the engine only the running ones', async () => {
+  it('gives the rules and the engine the metrics of the plugins', async () => {
     const plugins = fakePlugins();
-    await start({}, (config) => ({ ...config, inContainer: true }), { plugins, device });
-    const running = plugins.filter((p) => p.id !== 'cpu_voltage' && p.id !== 'throttled');
+    await start({}, (config) => config, { plugins, device });
     expect(lastCall(createRuleSource)[1].metrics).toEqual(idsAndIntervals(plugins));
-    expect(lastCall(startAlerts)[1].metrics).toEqual(idsAndIntervals(running));
+    expect(lastCall(startAlerts)[1].metrics).toEqual(idsAndIntervals(plugins));
   });
 
   it('gives notifications a label and unit for each plugin and for the certificate', async () => {

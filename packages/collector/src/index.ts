@@ -10,9 +10,7 @@ export {
   cpuFrequencyPlugin,
   cpuLoadPlugin,
   cpuTemperaturePlugin,
-  cpuVoltagePlugin,
   createSwapIoPlugin,
-  describePluginError,
   diskUsedPlugin,
   loadPlugin,
   memoryUsedPlugin,
@@ -20,9 +18,7 @@ export {
   networkTxPlugin,
   swapIoPlugin,
   swapPages,
-  swapUsedPlugin,
-  throttledPlugin,
-  VcgencmdOutputError
+  swapUsedPlugin
 } from './plugins.js';
 export { hostOverrides, readDeviceInfo, type DeviceInfo } from './device.js';
 export {

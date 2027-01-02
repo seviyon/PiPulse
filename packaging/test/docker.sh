@@ -1,5 +1,5 @@
 #!/bin/sh
-# docker.sh IMAGE — start IMAGE and require health, config and the unavailable firmware plugins.
+# docker.sh IMAGE — start IMAGE and require health and config.
 set -eu
 image=$1
 # With neither a certificate nor PIPULSE_TLS=off the server refuses to start and says what to do.
@@ -17,4 +17,4 @@ for _ in $(seq 1 90); do
 done
 [ "$(docker inspect -f '{{.State.Health.Status}}' "$cid")" = healthy ] || { docker logs "$cid"; echo 'not ok - healthy'; exit 1; }
 echo 'ok - healthy'
-curl -fs http://127.0.0.1:18890/api/config | grep -q '"id":"cpu_voltage"[^}]*"unavailable":"Not available in Docker"' && echo 'ok - firmware plugins unavailable' || { echo 'not ok - firmware plugins unavailable'; exit 1; }
+curl -fs http://127.0.0.1:18890/api/config | grep -q '"id":"cpu_temperature"' && echo 'ok - config lists the readings' || { echo 'not ok - config lists the readings'; exit 1; }

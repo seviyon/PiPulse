@@ -12,8 +12,6 @@ export const DEFAULT_READINGS: Readonly<Record<string, number>> = {
   load_1: 0.2,
   cpu_temperature: 45,
   cpu_frequency: 1200,
-  cpu_voltage: 1.2,
-  throttled: 0,
   memory_used: 35,
   swap_used: 10,
   swap_io: 0,

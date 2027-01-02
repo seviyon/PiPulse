@@ -103,7 +103,6 @@ describe('templates', () => {
     expect(formatDuration(2 * 24 * 60 * MIN)).toBe('2 d');
     expect(formatValue(81, '%')).toBe('81 %');
     expect(formatValue(3, '')).toBe('3');
-    expect(formatValue(0x50005, 'flags')).toBe('0x50005');
   });
 
   it('builds the Apprise default body with a type per event', () => {

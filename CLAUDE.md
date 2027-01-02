@@ -15,7 +15,6 @@ All planned phases are done and RPi-Monitor has been replaced. PiPulse ships as 
 
 Open:
 
-- Pass the Pi's firmware device (`/dev/vcio`) into Docker, for the voltage and throttling tiles.
 - With an operator certificate on a `legacy-http` install, the suggested sidecar `enable --yes` fails because the sidecar doesn't mount `./config` (`PIPULSE_TLS=on` works).
 - The documented `chown` recovery fails when the whole `ca/` folder belongs to another user (it needs `--cap-add DAC_READ_SEARCH`).
 - Never reproduced: an acknowledged critical alert moved to Recent when the server was restarted under load. Capture `/api/alerts?state=all` if it happens again.
@@ -59,7 +58,7 @@ Open:
 - Durations (alert `for`/`clearAfter`/`noReadingFor`, `PIPULSE_RETENTION_*`) share one parser in `packages/storage/src/duration.ts`: `s`, `min`, `h`, `d`, `w`, `y`, `forever`. A bare `m` is rejected.
 - Alert rules are three layers merged by `id` (built-ins, `PIPULSE_ALERTS_FILE`, saved from the browser), read live. A bad file stops startup; a bad saved rule is shown as "Not in force". Rules are data checked by `parseRuleEntry`, never code.
 - `ruleHash` only appends fields, so existing rules' hashes never change. Certificate alerts use the pseudo-metric `certificate`.
-- The `vcgencmd` plugins are not run in a container (`PIPULSE_IN_CONTAINER`).
+- Nothing asks the Pi firmware: voltage and throttling readings were removed (`docs/PLAN.md`). Don't add them back unasked.
 
 ## Dashboard rules
 
