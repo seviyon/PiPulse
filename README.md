@@ -56,10 +56,10 @@ The original RPi-Monitor is a great idea that hasn't had a real release since 20
 | API | [Fastify](https://fastify.io/) (HTTP + WebSocket) |
 | Frontend | Preact + Vite (React-compatible, ~3 KB runtime), [uPlot](https://github.com/leeoniya/uPlot) for the charts |
 | Testing | Vitest (unit and integration; happy-dom for the dashboard), Playwright Test (end-to-end, Chromium only, in CI), StrykerJS mutation testing (run by hand) |
-| Lint/format | ESLint (flat config, typescript-eslint) + Prettier |
+| Lint/format | Oxlint (type-aware, `tsgolint`) + Prettier |
 | Deployment | Docker image (`linux/arm64`, `linux/amd64`, on Debian 13, scanned for known vulnerabilities monthly and after each release) and a compose file |
 
-Exact versions are in `package.json` and `package-lock.json`; Renovate keeps them current. TypeScript stays on 6.x until `typescript-eslint` supports TypeScript 7.
+Exact versions are in `package.json` and `package-lock.json`; Renovate keeps them current.
 
 ## Install
 

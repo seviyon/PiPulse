@@ -12,7 +12,7 @@
     "test": "npm run build && NODE_OPTIONS=--disable-warning=ExperimentalWarning vitest run",
     "test:coverage": "npm run build && NODE_OPTIONS=--disable-warning=ExperimentalWarning vitest run --coverage",
     "test:watch": "NODE_OPTIONS=--disable-warning=ExperimentalWarning vitest",
-    "lint": "eslint .",
+    "lint": "oxlint",
     "format": "prettier --check .",
     "format:fix": "prettier --write .",
     "dev": "npm run dev --workspace packages/api",
@@ -20,15 +20,15 @@
     "mutate": "node scripts/mutate.mjs"
   },
   "devDependencies": {
-    "@eslint/js": "^10.0.1",
     "@stryker-mutator/core": "^10.0.0",
     "@types/node": "^26.6.12",
     "@vitest/coverage-v8": "^5.0.3",
-    "eslint": "^10.11.0",
     "fast-check": "^5.0.1",
+    "oxlint": "^1.100.0",
+    "oxlint-plugin-eslint": "^1.100.0",
+    "oxlint-tsgolint": "~7.1.2000",
     "prettier": "^3.9.8",
-    "typescript": "~6.0.3",
-    "typescript-eslint": "^8.70.1",
+    "typescript": "~7.1.2",
     "vitest": "^5.0.3"
   },
   "overrides": {
