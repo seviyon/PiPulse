@@ -92,6 +92,11 @@ describe('draftOf / bodyOf', () => {
       ok: false,
       errors: { value: 'Enter a number.' }
     });
+    // an empty box is not zero
+    expect(bodyOf(emptyDraft('cpu_load'))).toEqual({
+      ok: false,
+      errors: { value: 'Enter a number.' }
+    });
     // atLeast still accepts negative numbers and decimals
     expect(
       bodyOf({ ...emptyDraft('cpu_load'), condition: 'atLeast', value: '-2.5' })
