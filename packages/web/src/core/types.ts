@@ -32,7 +32,6 @@ export interface Rule {
   metric: string;
   atLeast?: number;
   atMost?: number;
-  bitsSet?: number;
   noReadingFor?: number | 'auto';
   /** ms before expiry at which the served certificate's alert raises. */
   certExpiresWithin?: number;

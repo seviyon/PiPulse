@@ -176,10 +176,6 @@ describe('resolveRules', () => {
       /lowercase snake_case/
     ],
     [
-      [{ id: 'x', metric: 'cpu_load', bitsSet: 1.5, severity: 'warning', message: 'm' }],
-      /bitsSet must be an integer mask/
-    ],
-    [
       [
         { id: 'x', metric: 'cpu_load', atLeast: 1, severity: 'warning', message: 'm' },
         { id: 'x', metric: 'cpu_load', atLeast: 2, severity: 'warning', message: 'm' }
@@ -295,21 +291,6 @@ describe('ruleProblem', () => {
   });
 });
 
-describe('bitsSet masks', () => {
-  const entry = (bitsSet: number) => ({
-    id: 'x',
-    metric: 'cpu_load',
-    bitsSet,
-    severity: 'warning',
-    message: 'm'
-  });
-  it('must fit 32 bits, where the two ways of masking agree', () => {
-    expect(parseRuleEntry(entry(0xffffffff), 'rule', 'file').rule?.bitsSet).toBe(0xffffffff);
-    for (const bad of [0, -1, 1.5, 2 ** 32, 2 ** 40])
-      expect(() => parseRuleEntry(entry(bad), 'rule', 'file')).toThrow(/bitsSet/);
-  });
-});
-
 describe('ruleToEntry', () => {
   it('writes a rule back in the rules-file format, and parses back to the same rule', () => {
     for (const rule of builtinRules(4)) {
@@ -320,31 +301,4 @@ describe('ruleToEntry', () => {
     expect(durationText(10 * MIN)).toBe('10min');
     expect(durationText(2 * DAY)).toBe('2d');
   });
-});
-
-describe('the removed voltage and throttling readings', () => {
-  it.each(['throttled_now', 'throttled_before'])(
-    'ignores a rules file that only disables %s, and says so',
-    (id) => {
-      const warnings: string[] = [];
-      const rules = resolveRules({
-        ...withFile([{ id, disabled: true }]),
-        onWarning: (line) => warnings.push(line)
-      });
-      expect(rules).toEqual(resolveRules(base));
-      expect(warnings).toEqual([
-        `alerts.json: rule "${id}" was removed from PiPulse; delete this entry`
-      ]);
-    }
-  );
-
-  it.each(['cpu_voltage', 'throttled'])(
-    'says %s was removed when a rule still names it',
-    (metric) => {
-      const rule = { id: 'mine', metric, atLeast: 1, severity: 'warning', message: 'm' };
-      expect(() => resolveRules(withFile([rule]))).toThrow(
-        `metric "${metric}" was removed from PiPulse; delete this rule`
-      );
-    }
-  );
 });

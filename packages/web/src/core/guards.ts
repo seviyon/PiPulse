@@ -61,7 +61,6 @@ const isRule: Guard<Rule> = shape({
   metric: str,
   atLeast: optional(num),
   atMost: optional(num),
-  bitsSet: optional(num),
   noReadingFor: optional((v) => num(v) || v === 'auto'),
   certExpiresWithin: optional(num),
   certExpired: optional(bool),

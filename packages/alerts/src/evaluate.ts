@@ -7,8 +7,6 @@ export interface WindowSummary {
   newest: number | null;
   min: number | null;
   max: number | null;
-  /** Readings with any of the rule's bitsSet bits (0 when it has none). */
-  withBits: number;
   /** Longest time between consecutive readings; null with fewer than two. */
   maxGap: number | null;
 }
@@ -40,7 +38,6 @@ export const EMPTY_WINDOW: WindowSummary = {
   newest: null,
   min: null,
   max: null,
-  withBits: 0,
   maxGap: null
 };
 
@@ -78,7 +75,6 @@ function covered(w: WindowSummary, now: number, span: number, intervalMs: number
 function holds(rule: Rule, value: number): boolean {
   if (rule.atLeast !== undefined) return value >= rule.atLeast;
   if (rule.atMost !== undefined) return value <= rule.atMost;
-  if (rule.bitsSet !== undefined) return (value & rule.bitsSet) !== 0;
   return false;
 }
 
@@ -112,20 +108,10 @@ export function evaluate(rule: Rule, input: CheckInput): Decision {
   const w = input.window;
   if (!covered(w, now, span, intervalMs)) return NONE;
   if (!open) {
-    const always =
-      rule.atLeast !== undefined
-        ? w.min! >= rule.atLeast
-        : rule.atMost !== undefined
-          ? w.max! <= rule.atMost
-          : w.withBits === w.count;
+    const always = rule.atLeast !== undefined ? w.min! >= rule.atLeast : w.max! <= rule.atMost!;
     return always ? { action: 'raise', value: latest?.value ?? null } : NONE;
   }
-  const never =
-    rule.atLeast !== undefined
-      ? w.max! < rule.atLeast
-      : rule.atMost !== undefined
-        ? w.min! > rule.atMost
-        : w.withBits === 0;
+  const never = rule.atLeast !== undefined ? w.max! < rule.atLeast : w.min! > rule.atMost!;
   return never ? CLEAR : NONE;
 }
 

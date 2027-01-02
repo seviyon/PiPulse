@@ -13,7 +13,6 @@ export interface Rule {
   metric: string;
   atLeast?: number;
   atMost?: number;
-  bitsSet?: number;
   /** ms, or 'auto': 5 × the metric's poll interval, at least 2 minutes. */
   noReadingFor?: number | 'auto';
   /** ms: raise while 0 < notAfter − now ≤ this (the served certificate; HTTPS only). */
@@ -201,7 +200,6 @@ const FIELDS = new Set([
   'metric',
   'atLeast',
   'atMost',
-  'bitsSet',
   'noReadingFor',
   'certExpiresWithin',
   'certExpired',
@@ -214,7 +212,6 @@ const FIELDS = new Set([
 const CONDITIONS = [
   'atLeast',
   'atMost',
-  'bitsSet',
   'noReadingFor',
   'certExpiresWithin',
   'certExpired'
@@ -327,11 +324,7 @@ export function parseRuleEntry(raw: unknown, where: string, source: 'file' | 'sa
     rule.noReadingFor = r['noReadingFor'] === 'auto' ? 'auto' : duration('noReadingFor', false)!;
   } else {
     const value = r[condition];
-    if (condition === 'bitsSet') {
-      // 32 bits: JavaScript's & and SQLite's & only agree below that.
-      if (!Number.isInteger(value) || (value as number) <= 0 || (value as number) > 0xffffffff)
-        fail('bitsSet must be an integer mask from 1 to 4294967295 (32 bits)', 'bitsSet');
-    } else if (typeof value !== 'number' || !Number.isFinite(value)) {
+    if (typeof value !== 'number' || !Number.isFinite(value)) {
       fail(`${condition} must be a number`, condition);
     }
     rule[condition] = value as number;
@@ -364,10 +357,6 @@ function parseFile({ name, text }: RulesFile): Entry[] {
   });
 }
 
-/** Gone with the vcgencmd readings; a rules file from before may still name them. */
-const REMOVED_METRICS = new Set(['cpu_voltage', 'throttled']);
-const REMOVED_RULES = new Set(['throttled_now', 'throttled_before']);
-
 /** Why `rule` can't run on this host: an unknown metric, or a look-back beyond raw readings. */
 export function ruleProblem(
   rule: Rule,
@@ -380,9 +369,7 @@ export function ruleProblem(
   if (rule.metric !== '*' && !known.includes(rule.metric)) {
     return {
       field: 'metric',
-      message: REMOVED_METRICS.has(rule.metric)
-        ? `metric "${rule.metric}" was removed from PiPulse; delete this rule`
-        : `unknown metric "${rule.metric}" (known: ${known.join(', ')})`
+      message: `unknown metric "${rule.metric}" (known: ${known.join(', ')})`
     };
   }
   // A window shorter than one poll can fall between two readings and never decide.
@@ -421,8 +408,6 @@ export function resolveRules(options: {
   file?: RulesFile;
   /** HTTPS is on: the certificate rules are built in. */
   certificate?: boolean;
-  /** Told about a file entry that is ignored. */
-  onWarning?: (message: string) => void;
 }): Rule[] {
   const rules = new Map(
     builtinRules(options.cores, { certificate: options.certificate ?? false }).map((rule) => [
@@ -433,12 +418,7 @@ export function resolveRules(options: {
   if (options.file) {
     for (const entry of parseFile(options.file)) {
       if (entry.disabled) {
-        // Switching off a rule that is gone asks for nothing: don't stop monitoring over it.
-        if (!rules.has(entry.id) && REMOVED_RULES.has(entry.id)) {
-          options.onWarning?.(
-            `${options.file.name}: rule "${entry.id}" was removed from PiPulse; delete this entry`
-          );
-        } else if (!rules.has(entry.id)) {
+        if (!rules.has(entry.id)) {
           throw new AlertRulesError(
             `${options.file.name}: rule "${entry.id}" is disabled but no rule has that id`
           );
@@ -485,7 +465,6 @@ export function ruleToEntry(rule: Rule): Record<string, unknown> {
   const entry: Record<string, unknown> = { id: rule.id, metric: rule.metric };
   if (rule.atLeast !== undefined) entry['atLeast'] = rule.atLeast;
   if (rule.atMost !== undefined) entry['atMost'] = rule.atMost;
-  if (rule.bitsSet !== undefined) entry['bitsSet'] = rule.bitsSet;
   if (rule.noReadingFor !== undefined) {
     entry['noReadingFor'] = rule.noReadingFor === 'auto' ? 'auto' : durationText(rule.noReadingFor);
   } else {

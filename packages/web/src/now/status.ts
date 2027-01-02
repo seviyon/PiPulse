@@ -18,7 +18,6 @@ const rank = { warning: 1, critical: 2 } as const;
 function holds(rule: Rule, value: number): boolean {
   if (rule.atLeast !== undefined) return value >= rule.atLeast;
   if (rule.atMost !== undefined) return value <= rule.atMost;
-  if (rule.bitsSet !== undefined) return (value & rule.bitsSet) !== 0;
   return false;
 }
 

@@ -40,7 +40,6 @@ export function ruleHash(rule: Rule): string {
     rule.metric,
     rule.atLeast ?? null,
     rule.atMost ?? null,
-    rule.bitsSet ?? null,
     rule.noReadingFor ?? null,
     rule.forMs,
     rule.clearAfterMs,
@@ -205,7 +204,7 @@ export function startAlerts(
                 (rule.noReadingFor !== undefined ? latestRollup(db, metric.id, t) : null),
               window:
                 span > 0 && rule.noReadingFor === undefined
-                  ? summarizeWindow(db, metric.id, t - span, t, rule.bitsSet ?? 0)
+                  ? summarizeWindow(db, metric.id, t - span, t)
                   : EMPTY_WINDOW
             });
             if (decision.action === 'raise' && current === undefined) {
