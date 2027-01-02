@@ -133,7 +133,7 @@ A scheduled job downsamples raw rows into `metrics_rollup` and prunes old raw da
 
 **Update (Docker only):** PiPulse ships as one thing, a Docker image for `arm64` and `amd64` with a compose file. The apt repository, `.deb`s, release tarball, installer and systemd units of Phase 6 (`docs/superpowers/specs/2026-09-28-packaging-design.md`) were removed, and with them the Updates tab, which reported on the host's apt.
 
-- **Docker:** Debian-slim image, non-root, `network_mode: host`, `/boot/firmware`, `/etc/os-release` and the Pi model mounted read-only under `PIPULSE_HOST_ROOT`. **No `pid: host`**: CPU, memory, swap and load come from kernel-wide counters, and PiPulse lists no processes. The two `vcgencmd` readings show "Not available in Docker". A real-host check is still open.
+- **Docker:** Debian-slim image, non-root, `network_mode: host`, `/boot/firmware`, `/etc/os-release` and the Pi model mounted read-only under `PIPULSE_HOST_ROOT`. **No `pid: host`**: CPU, memory, swap and load come from kernel-wide counters, and PiPulse lists no processes. A real-host check is still open.
 
 Releases come from labelled PR merges (`release:patch|minor|major`); Renovate keeps every dependency, Action and base image current. See `docs/RELEASING.md`.
 

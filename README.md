@@ -51,13 +51,13 @@ The original RPi-Monitor is a great idea that hasn't had a real release since 20
 | --- | --- |
 | Runtime | Node.js 26 (current LTS); the Docker image brings it, on Debian trixie |
 | Language | TypeScript, end to end |
-| Metrics collection | [`systeminformation`](https://systeminformation.io/) + Pi-specific shell-outs |
+| Metrics collection | [`systeminformation`](https://systeminformation.io/) + `/proc` |
 | Storage | SQLite via built-in `node:sqlite` (`DatabaseSync`), WAL mode: no native module, no install step |
 | API | [Fastify](https://fastify.io/) (HTTP + WebSocket) |
 | Frontend | Preact + Vite (React-compatible, ~3 KB runtime), [uPlot](https://github.com/leeoniya/uPlot) for the charts |
 | Testing | Vitest (unit and integration; happy-dom for the dashboard), Playwright Test (end-to-end, Chromium only, in CI), StrykerJS mutation testing (run by hand) |
 | Lint/format | ESLint (flat config, typescript-eslint) + Prettier |
-| Deployment | Docker image (`linux/arm64`, `linux/amd64`, on Debian 12, scanned for known vulnerabilities monthly and after each release) and a compose file |
+| Deployment | Docker image (`linux/arm64`, `linux/amd64`, on Debian 13, scanned for known vulnerabilities monthly and after each release) and a compose file |
 
 Exact versions are in `package.json` and `package-lock.json`; Renovate keeps them current. TypeScript stays on 6.x until `typescript-eslint` supports TypeScript 7.
 
