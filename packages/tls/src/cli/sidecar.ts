@@ -62,7 +62,7 @@ export async function sidecarStart(ctx: Context, readyFile = READY_FILE): Promis
   // no CA, legacy-http on a fresh volume, so dropping the setting later never flips the transport.
   const off = tlsOff(ctx.env);
   // The same lock as the CLI: `docker compose run pipulse-tls pipulse tls new-ca` may run meanwhile.
-  // `--mode auto --first-install` is the native installer's decision too: HTTPS for fresh data,
+  // `--mode auto --first-install` decides the mode: HTTPS for fresh data,
   // plain HTTP beside an existing database (recorded even when the material can't be made, so
   // an upgrade still starts), all inside this lock.
   let code: number;

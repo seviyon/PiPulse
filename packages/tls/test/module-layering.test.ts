@@ -76,7 +76,7 @@ describe('the layout of src/', () => {
     expect(files.map((f) => relative(SRC, f)).sort()).toEqual(expected);
   });
 
-  it('keeps the files that the installer and Docker run by path at the top', () => {
+  it('keeps the files that Docker runs by path at the top', () => {
     const top = files.filter((f) => !relative(SRC, f).includes('/')).map((f) => relative(SRC, f));
     expect(top.sort()).toEqual(['cli.ts', 'health-check.ts', 'index.ts']);
   });

@@ -177,7 +177,7 @@ export function cleanTemp(dir: string): void {
  * O_NOFOLLOW (0600), gets its owner and final mode before any content, is
  * written and fsync'd, renamed over `path`, and the directory is fsync'd.
  * The owner is changed only when it differs: in a setgid directory the group
- * is already right, so root without CAP_CHOWN (the renew unit, the sidecar)
+ * is already right, so root without CAP_CHOWN (the sidecar)
  * never needs it.
  */
 export function writeAtomic(

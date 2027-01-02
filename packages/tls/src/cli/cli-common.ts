@@ -97,7 +97,7 @@ export function scopeHint(ctx: Context): string {
 
 /**
  * The out-of-band facts about the CA, identical every time for the same CA:
- * printed by init, new-ca and restore-ca (the installer shows init's), and by
+ * printed by init, new-ca and restore-ca, and by
  * the Docker sidecar on every start.
  */
 export function printCa(ctx: Context): void {

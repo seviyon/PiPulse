@@ -186,7 +186,7 @@ function httpGet(
 }
 
 /**
- * The one check the installer, the Docker HEALTHCHECK and `pipulse tls enable`
+ * The one check the Docker HEALTHCHECK and `pipulse tls enable`
  * share: resolves the mode as the server does, then asks /api/health. Over
  * HTTPS it verifies the certificate against the active source's trust
  * (PIPULSE_TLS_CA or Node's bundled root certificates for an operator certificate, ca.crt for

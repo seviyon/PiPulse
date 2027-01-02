@@ -19,14 +19,13 @@ describe('readVersion', () => {
 
 describe('nodeSupport', () => {
   it('knows each line and whether its support ended', () => {
-    expect(nodeSupport('v22.23.3', new Date('2027-04-30T12:00:00'))).toEqual({
-      version: '22.23.3',
-      line: 22,
-      supportEnds: '2027-04-30',
+    expect(nodeSupport('v26.15.1', new Date('2029-04-30T12:00:00'))).toEqual({
+      version: '26.15.1',
+      line: 26,
+      supportEnds: '2029-04-30',
       ended: false
     });
-    expect(nodeSupport('v22.23.3', new Date('2027-05-01T00:00:01')).ended).toBe(true);
-    expect(nodeSupport('v24.21.0', new Date('2026-09-28')).supportEnds).toBe('2028-04-30');
+    expect(nodeSupport('v26.15.1', new Date('2029-05-01T00:00:01')).ended).toBe(true);
   });
 
   it('never guesses for an unknown line', () => {
@@ -42,7 +41,7 @@ describe('nodeSupport', () => {
 describe('/api/config', () => {
   it('serves the version and Node support', async () => {
     const db = openDb(':memory:');
-    const node = nodeSupport('v22.23.3', new Date('2026-09-28'));
+    const node = nodeSupport('v26.15.1', new Date('2026-09-28'));
     const app = buildServer(db, { version: '0.6.0', node });
     const body = (await app.inject('/api/config')).json();
     expect(body.version).toBe('0.6.0');

@@ -20,7 +20,7 @@ beforeAll(async () => {
 describe('createHealth', () => {
   it('is unhealthy until the first reading, then healthy while readings arrive', () => {
     const health = createHealth(db, { monotonic: () => mono, trackReadings: true });
-    // A version that starts but can't collect must not look healthy (the installer rolls it back).
+    // A version that starts but can't collect must not look healthy (the container must report unhealthy).
     expect(health.check()).toEqual({ ok: false, problems: ['no readings yet'] });
     mono += 5_000;
     health.markReading();

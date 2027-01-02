@@ -8,10 +8,9 @@ name: Release
 on:
   # push to main, not pull_request or pull_request_target: GitHub's default policy for
   # pull_request_target (enforced from 2026-12-02) blocks it in public repositories, and a plain
-  # pull_request run reports the PR's own branch (renovate/...) to the release environment's
-  # branch rule, which refuses it. A push to main runs on main, which is what that rule checks.
-  # `version` finds the PR merged as the pushed commit and reads its labels; a push that is no
-  # merged PR, or whose PR has no release label, ends there.
+  # pull_request run is on the PR's own branch, which `version` refuses. `version` finds the PR
+  # merged as the pushed commit and reads its labels; a push that is no merged PR, or whose PR
+  # has no release label, ends there.
   push:
     branches: [main]
   workflow_dispatch:

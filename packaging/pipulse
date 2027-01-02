@@ -4,7 +4,7 @@ set -eu
 node=/usr/local/bin/node
 app=/opt/pipulse/app
 env=/etc/pipulse/pipulse.env
-# The service's settings (and NODE_EXTRA_CA_CERTS), read as data the way systemd reads them: one
+# The service's settings (and NODE_EXTRA_CA_CERTS), read as data: one
 # NAME=value per line, one pair of surrounding quotes dropped, the last line for a name wins.
 # Never sourced as shell, so a value with $, backticks or quotes cannot run anything.
 load_env() {
