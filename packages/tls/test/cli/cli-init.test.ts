@@ -41,6 +41,14 @@ const leafCert = () => new X509Certificate(readFileSync(paths(ctx.layout).leafCr
 const mode = (path: string) => statSync(path).mode & 0o7777;
 
 describe('init', () => {
+  it.each([['--mode', 'auto'], ['--first-install'], ['--quiet']])(
+    'refuses %s, which only the installer used',
+    async (...args) => {
+      expect(await main(['init', ...args], ctx)).not.toBe(0);
+      expect(existsSync(paths(ctx.layout).caKey)).toBe(false);
+    }
+  );
+
   it('makes a names-only CA and a leaf with the spec’s modes, and prints the fingerprint', async () => {
     expect(await main(['init'], ctx)).toBe(0);
     const p = paths(ctx.layout);

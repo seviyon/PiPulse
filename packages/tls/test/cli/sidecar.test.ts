@@ -52,6 +52,22 @@ beforeEach(() => {
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
 describe('sidecarStart', () => {
+  it('holds the TLS lock for the first start, even when the CA folder is not there yet', async () => {
+    const ctx = docker();
+    ctx.env['PIPULSE_TLS'] = 'off';
+    rmSync(ctx.layout.caRoot, { recursive: true });
+    let locked = false;
+    const { out } = ctx;
+    ctx.out = (line) => {
+      if (line.startsWith('PIPULSE_TLS=off: plain HTTP')) {
+        locked = existsSync(ctx.layout.caRoot) && readdirSync(ctx.layout.caRoot).length > 0;
+      }
+      out(line);
+    };
+    expect(await sidecarStart(ctx, ready)).toBe(0);
+    expect(locked).toBe(true);
+  });
+
   it('first start: CA in the CA volume only, leaf and https state in /tls, then ready', async () => {
     const ctx = docker();
     expect(await sidecarStart(ctx, ready)).toBe(0);
