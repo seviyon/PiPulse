@@ -18,8 +18,7 @@ export default defineConfig({
         'packages/web/src/main.tsx',
         'packages/api/src/server.ts',
         'packages/api/src/hash-password.ts',
-        'packages/api/src/notify-test.ts',
-        'packages/collector/src/main.ts'
+        'packages/api/src/notify-test.ts'
       ]
     }
   }

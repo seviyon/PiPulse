@@ -27,14 +27,6 @@ interface Config {
   tls: unknown;
 }
 
-describe('GET /health', () => {
-  it('is the bare liveness answer', async () => {
-    const res = await get('/health');
-    expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual({ status: 'ok' });
-  });
-});
-
 describe('GET /api/config', () => {
   it('describes a bare server: a dev build of this machine, no plugins or rules, plain HTTP', async () => {
     const before = Date.now();

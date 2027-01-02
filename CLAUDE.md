@@ -47,7 +47,7 @@ Open:
 - Startup is `loadConfig` (pure: reads and validates, creates nothing) then `startServer` (the wiring, with an idempotent `stop()`); `server.ts` is only the entry. A new setting is read in `config.ts`; a new part that starts or stops goes in `runtime.ts`'s start and `stopParts` together. Server tests use `startServer(config, { plugins, device })` with a fake plugin for every built-in id.
 - Every request goes through the one auth hook in `packages/api/src/auth-routes.ts`; never check auth inside a route. The hook decides on the matched route, never the raw URL.
 - An upgrade request that is answered with an error must have its socket destroyed (the first `onRequest` hook in `app.ts`), or descriptors leak.
-- `/health` (bare liveness) and `/api/health` (public, enums only) are distinct: don't merge them.
+- `/api/health` is public and answers with enums only.
 - `PIPULSE_TRUST_PROXY` stays out until a reverse proxy really fronts PiPulse. HSTS stays opt-in: it ignores ports, so it would break other HTTP services on the same host.
 - Saved settings are read live (`retentionSource()`), never cached at startup.
 - The Pi has no RTC, so the wall clock can be wrong: uptime and intervals use the monotonic clock, rollups and certificate alerts don't believe a clock that jumped ahead, and readings stamped in the future are ignored.
@@ -81,7 +81,7 @@ Open:
 - Nothing issues on an unsynced clock.
 - Every write under the TLS folders goes through `writeAtomic`; check paths with `pathExists`, never `existsSync`, wherever "absent" would skip a step or make a second CA.
 - Commands that change the CA or mode run under `withLock` and call `recover()` only where they may write; `status` and `export-ca` never lock, recover or clean.
-- Show the CA fingerprint only over local channels. `pipulse.env` is read as data, never sourced.
+- Show the CA fingerprint only over local channels. Settings come from the environment (compose passes `pipulse.env` into every service); nothing reads or sources the file.
 - `/run/pipulse/tls-status.json` is untrusted: validate it, and pass text through `printable()` before printing.
 - The health check never disables verification.
 - Use `X509Certificate.checkIP` for an IP identity (`checkServerIdentity` can't match IPv6 literals).

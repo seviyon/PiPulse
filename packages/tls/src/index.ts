@@ -8,7 +8,6 @@ export * from './inspect/replacement.js';
 export { checkHealth, healthTarget, healthy, type CheckResult } from './health-check.js';
 export * from './ca/issue.js';
 export * from './ca/constraints.js';
-export * from './common/envfile.js';
 export * from './ca/layout.js';
 export * from './ca/material.js';
 export * from './ca/journal.js';

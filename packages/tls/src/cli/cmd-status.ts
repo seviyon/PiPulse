@@ -1,11 +1,9 @@
 import { sidecarTls } from '../common/commands.js';
 import { X509Certificate } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
 import { parseArgs } from 'node:util';
 import type { ClockState } from '../settings/clock.js';
-import { RELEASE_DEFAULT, dbPathOf, readTlsConfig, type StateMode } from '../settings/config.js';
-import { pathExists } from '../common/files.js';
+import { RELEASE_DEFAULT, readTlsConfig, type StateMode } from '../settings/config.js';
 import { consequenceText, formatAddress, parseAddress } from '../ca/constraints.js';
 import { EXPIRING_SOON_MS, parseSans, validityOf, type Validity } from '../inspect/inspect.js';
 import { readTxn } from '../ca/journal.js';
@@ -357,22 +355,6 @@ export function formatStatus(report: StatusReport, ctx: Context): string[] {
           ? '  (leaf.crt holds a newer certificate, but the served certificate was not replaced because the last renewal failed; the next successful renewal repairs it)'
           : '  (a newer certificate is on disk; the server picks it up within about two minutes)'
     );
-  }
-  if (report.active.state === 'running' && report.active.status.transport === 'https') {
-    // The server writes tls-installed next to its database once it serves HTTPS; without it,
-    // setup would take this install for an HTTP one if the TLS folder were ever lost.
-    const marker = join(dirname(dbPathOf(ctx.env)), 'tls-installed');
-    // `status` isn't root-only: a user who can read the runtime file may not be able to look
-    // inside the data folder (700, owned by the service), and that must not fail the command.
-    try {
-      if (!pathExists(marker))
-        lines.push(
-          `  problem: ${marker} is missing although the server serves HTTPS: see docker compose logs pipulse`
-        );
-    } catch (error) {
-      const code = (error as NodeJS.ErrnoException).code ?? 'error';
-      lines.push(`  can't check ${marker} (${code}): run ${sidecarTls('status')}`);
-    }
   }
   lines.push('Last renewal', `  ${report.renewal ? renewalLine(report.renewal) : 'none recorded'}`);
   if (

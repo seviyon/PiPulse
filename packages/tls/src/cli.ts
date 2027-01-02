@@ -8,7 +8,7 @@ import { readClock } from './settings/clock.js';
 import { newCa, restoreCa } from './cli/cmd-ca.js';
 import { exportCa } from './cli/cmd-export.js';
 import { disable, enable } from './cli/cmd-mode.js';
-import { init, initChoosesMode } from './cli/cmd-init.js';
+import { init } from './cli/cmd-init.js';
 import { hostName } from './common/hostname.js';
 import { recordRenewLockFailure, renew } from './cli/cmd-renew.js';
 import { status } from './cli/cmd-status.js';
@@ -18,7 +18,6 @@ import {
   defaultRouteAddresses,
   defaultRouteInterfaces
 } from './ca/constraints.js';
-import { settingsEnv } from './common/envfile.js';
 import { OPENSSL } from './ca/issue.js';
 import { LOCK_WAIT_MS, LockError, withLock } from './ca/lock.js';
 import { layoutFrom, type Layout } from './ca/layout.js';
@@ -27,7 +26,7 @@ import { sidecar, sidecarHealth, sidecarInit } from './cli/sidecar.js';
 
 export const USAGE = `usage: pipulse tls <command>
   status [--json]              what is configured, what the server serves, the last renewal
-  init [--subnet CIDR]... [--yes] [--mode auto [--first-install] [--quiet]]
+  init [--subnet CIDR]... [--yes]
                                make the CA and certificate if they are missing (never replaces a CA)
   renew [--force]              renew the certificate when it is due (the sidecar does this every 6 hours)
   new-ca [--subnet CIDR]... [--name NAME]... [--prune-oldest ca.old-…] [--yes]
@@ -144,7 +143,7 @@ export async function askYesNo(
 }
 
 export function defaultContext(): Context {
-  const env = settingsEnv(process.env);
+  const env = process.env; // compose.yaml passes pipulse.env into every service
   let layout: Layout | undefined;
   return {
     env,
@@ -191,14 +190,11 @@ export function defaultContext(): Context {
  */
 export function lockFor(
   command: string | undefined,
-  ctx: Context,
-  args: string[] = []
+  ctx: Context
 ): { create: boolean } | undefined {
   if (command === undefined || !Object.hasOwn(LOCKED, command)) return undefined;
   const modeSwitch = command === 'enable' || command === 'disable';
-  // `init --mode auto` writes state.json even over an operator certificate.
-  const initState = command === 'init' && initChoosesMode(args);
-  if (!modeSwitch && !initState && operatorConfigured(ctx.env)) return undefined;
+  if (!modeSwitch && operatorConfigured(ctx.env)) return undefined;
   return { create: LOCKED[command] === true };
 }
 
@@ -215,7 +211,7 @@ export async function main(argv: string[], ctx: Context): Promise<number> {
     }
     const run = () => dispatch(command, args, ctx);
     // One command at a time (the sidecar, a manual new-ca).
-    const lock = lockFor(command, ctx, args);
+    const lock = lockFor(command, ctx);
     if (lock) {
       return await withLock(ctx.layout, run, {
         create: lock.create,
@@ -252,10 +248,7 @@ export function ignoreClosedPipe(stream: NodeJS.WritableStream): void {
   });
 }
 
-/**
- * The entry point: help needs no settings, and a settings file that can't be read
- * (settingsEnv throws) ends as one line, not a stack trace.
- */
+/** The entry point: help needs no settings, and a context that can't be made ends as one line. */
 export async function cli(
   argv: string[],
   makeContext: () => Context,

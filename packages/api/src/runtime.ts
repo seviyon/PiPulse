@@ -1,5 +1,4 @@
 import { existsSync } from 'node:fs';
-import { dirname } from 'node:path';
 import { cpus } from 'node:os';
 import type { AddressInfo } from 'node:net';
 import type { Server as HttpsServer } from 'node:https';
@@ -41,7 +40,7 @@ import { createFeed, createLiveFeed } from './feed.js';
 import { createHealth } from './health.js';
 import type { DeviceInfo } from './options.js';
 import { longestLookBack, rawRetentionProblem } from './settings-routes.js';
-import { readGeneratedExtras, tlsView, writeTlsMarker } from './tls-status.js';
+import { readGeneratedExtras, tlsView } from './tls-status.js';
 import {
   certificateAlertContext,
   createRuntimeStatus,
@@ -133,8 +132,6 @@ export async function startServer(
   const tls: { provider?: CertificateProvider } = {};
   // The alert engine's recheck hook is reached through a property assigned once it exists.
   const engine: { alerts?: { check(): void; stop(): void } } = {};
-  // Set once the server listens over HTTPS and the data folder's marker could not be written.
-  let markerProblem: string | undefined;
   try {
     /**
      * Retention in force: PIPULSE_RETENTION_* over values saved from the Settings page over
@@ -230,8 +227,7 @@ export async function startServer(
         tlsView(config.tls, tls.provider, Date.now(), {
           ...(config.tls.source?.kind === 'generated'
             ? { extras: readGeneratedExtras(config.tls.dir) }
-            : {}),
-          ...(markerProblem ? { markerProblem } : {})
+            : {})
         }),
       version: config.version,
       node: config.node
@@ -303,16 +299,6 @@ export async function startServer(
     await app.listen({ port: config.port, host: config.host });
 
     runtimeStatus.publish();
-    if (certificate) {
-      // Keeps a lost TLS folder from turning an HTTPS install into an HTTP "upgrade" later, so a
-      // failed write is loud, in health and in Settings, never swallowed.
-      markerProblem = writeTlsMarker(dirname(config.dbPath));
-      if (markerProblem) {
-        console.error(
-          `[pipulse] ERROR: ${markerProblem}: if the TLS folder is ever lost, setup would take this install for an HTTP one. Check the data folder's owner and permissions.`
-        );
-      }
-    }
     const { port } = app.server.address() as AddressInfo;
     const where = certificate
       ? `https://${config.host}:${port} (certificate: ${certificate.source}, valid until ${new Date(certificate.notAfter).toISOString().slice(0, 10)}, SHA-256 ${certificate.fingerprint})`

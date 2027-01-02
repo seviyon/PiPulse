@@ -13,13 +13,6 @@ describe('api routes', () => {
     db.close();
   });
 
-  it('GET /health reports ok', async () => {
-    const app = buildServer(db);
-    const res = await app.inject({ method: 'GET', url: '/health' });
-    expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual({ status: 'ok' });
-  });
-
   it('GET /api/metrics/latest ignores a reading stamped by a clock that read far ahead', async () => {
     const now = Date.now();
     insertSample(db, { ts: now - 1000, metric: 'cpu_load', value: 10 });

@@ -78,11 +78,11 @@ describe('checkHealth over HTTPS', () => {
     });
   });
 
-  it('returns 2 when verification fails (no CA configured, private root)', async () => {
+  it('reports a verification failure (no CA configured, private root)', async () => {
     const port = await listen(httpsServer(200, { status: 'ok', monitoring: 'ok' }));
     const { PIPULSE_TLS_CA: _ca, ...env } = tlsEnv(port);
     const result = await checkHealth(env, { readState: noState });
-    expect(result.code).toBe(2);
+    expect(result.code).toBe(1);
     expect(result.message).toMatch(/^TLS verification failed: /);
   });
 
@@ -205,13 +205,13 @@ describe('checkHealth identity', () => {
     ).toBe(0);
   });
 
-  it('fails (2) a concrete IP bind whose certificate names only an unrelated host', async () => {
+  it('fails a concrete IP bind whose certificate names only an unrelated host', async () => {
     const port = await listen(httpsServer(200, OK, 'dns-only'));
     const result = await checkHealth(tlsEnv(port, { PIPULSE_HOST: '127.0.0.1' }, 'dns-only'), {
       readState: noState
     });
     expect(result).toEqual({
-      code: 2,
+      code: 1,
       message: 'TLS verification failed: ERR_TLS_CERT_ALTNAME_INVALID'
     });
   });
@@ -240,7 +240,7 @@ describe('checkHealth identity', () => {
           readState: noState
         })
       ).code
-    ).toBe(2);
+    ).toBe(1);
   });
 
   it('passes a certificate with only an IP SAN on a wildcard bind', async () => {
@@ -376,7 +376,7 @@ describe('review fixes: the check never relaxes verification', () => {
     const result = await checkHealth(tlsEnv(port, { PIPULSE_TLS_NAMES: 'wrong.example' }), {
       readState: noState
     });
-    expect(result.code).toBe(2);
+    expect(result.code).toBe(1);
     expect(result.message).toMatch(/^TLS verification failed: /);
   });
 

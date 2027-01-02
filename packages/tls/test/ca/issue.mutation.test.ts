@@ -429,8 +429,7 @@ describe('extension lists', () => {
 
 describe('parseOpensslVersion', () => {
   it('reads the whole version token and nothing before it', () => {
-    expect(parseOpensslVersion('OpenSSL 1.1.1')).toBe('1.1.1');
-    expect(parseOpensslVersion('OpenSSL 1.1.1wx  11 Sep')).toBe('1.1.1wx');
+    expect(() => parseOpensslVersion('OpenSSL 1.1.1')).toThrow(IssueError);
     expect(parseOpensslVersion('OpenSSL 3.0.1')).toBe('3.0.1');
     expect(parseOpensslVersion('OpenSSL 3.10.22-dev')).toBe('3.10.22-dev');
     expect(parseOpensslVersion('OpenSSL 4.0.0')).toBe('4.0.0');
@@ -448,7 +447,7 @@ describe('parseOpensslVersion', () => {
   });
 
   it('says what it found, trimmed and cut at 60 characters', () => {
-    const prefix = 'PiPulse needs OpenSSL 1.1.1, 3.x or 4.x, found: ';
+    const prefix = 'PiPulse needs OpenSSL 3.x or 4.x, found: ';
     expect(() => parseOpensslVersion('')).toThrow(new IssueError(`${prefix}nothing`));
     expect(() => parseOpensslVersion('  \n ')).toThrow(new IssueError(`${prefix}nothing`));
     expect(() => parseOpensslVersion('  LibreSSL 3.3.6\n')).toThrow(

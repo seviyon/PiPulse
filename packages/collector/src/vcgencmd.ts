@@ -39,8 +39,8 @@ function vcgencmd(args: string[]): Promise<string | null> {
           const detail = String(stderr).trim() || error.message;
           reject(
             new VcgencmdUnusableError(
-              `vcgencmd can't reach the firmware (${detail}). Add the PiPulse service user to ` +
-                'the "video" group, or pass /dev/vchiq into the container, then restart PiPulse.'
+              `vcgencmd can't reach the firmware (${detail}). Add your user to ` +
+                'the "video" group, then restart PiPulse.'
             )
           );
         } else if (error) reject(error);

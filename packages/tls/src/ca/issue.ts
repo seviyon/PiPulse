@@ -223,10 +223,10 @@ export function opensslConfig(options: {
 }
 
 export function parseOpensslVersion(text: string): string {
-  const match = /^OpenSSL (1\.1\.1\S*|[34]\.\d+\.\d+\S*)/.exec(text.trim());
+  const match = /^OpenSSL ([34]\.\d+\.\d+\S*)/.exec(text.trim());
   if (!match) {
     throw new IssueError(
-      `PiPulse needs OpenSSL 1.1.1, 3.x or 4.x, found: ${text.trim().slice(0, 60) || 'nothing'}`
+      `PiPulse needs OpenSSL 3.x or 4.x, found: ${text.trim().slice(0, 60) || 'nothing'}`
     );
   }
   return match[1]!;

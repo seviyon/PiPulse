@@ -147,7 +147,7 @@ describe.skipIf(!built)(
         ...operatorEnv(port, false),
         NODE_EXTRA_CA_CERTS: extra
       });
-      expect(result.code).toBe(2);
+      expect(result.code).toBe(1);
     });
   }
 );
@@ -229,20 +229,20 @@ describe('F6: a CA replaced on disk before the server reloads', () => {
     expect(lastMessage).toMatch(/reload.*pending|pending.*reload/i);
   });
 
-  it('is a verification failure (2) when the server already serves what leaf.pem holds', async () => {
-    expect(await rotation(30_000, false)).toBe(2);
+  it('is a verification failure when the server already serves what leaf.pem holds', async () => {
+    expect(await rotation(30_000, false)).toBe(1);
   });
 
-  it('with no status file to say what the server serves, it is a verification failure (2)', async () => {
-    expect(await rotation(30_000, 'status-file')).toBe(2);
+  it('with no status file to say what the server serves, it is a verification failure', async () => {
+    expect(await rotation(30_000, 'status-file')).toBe(1);
   });
 
   it('...nor at the default runtime folder, which holds none here either', async () => {
-    expect(await rotation(30_000, 'default-dir')).toBe(2);
+    expect(await rotation(30_000, 'default-dir')).toBe(1);
   });
 
-  it('is a verification failure (2) once the leaf on disk is old: the server should have reloaded', async () => {
-    expect(await rotation(30 * 60_000)).toBe(2);
+  it('is a verification failure once the leaf on disk is old: the server should have reloaded', async () => {
+    expect(await rotation(30 * 60_000)).toBe(1);
   });
 });
 

@@ -19,9 +19,6 @@ export function registerHealthRoutes(
     platform: process.platform,
     arch: process.arch
   };
-
-  app.get('/health', async () => ({ status: 'ok' }));
-
   const readUptimeMs = options.uptimeMs ?? (() => uptime() * 1000);
 
   // serverTime lets the dashboard measure staleness and pick history windows

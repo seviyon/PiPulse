@@ -13,7 +13,7 @@ export class UsageError extends Error {
 
 /** Everything a command touches outside its arguments, injected so tests control it. */
 export interface Context {
-  /** The process environment over pipulse.env (settingsEnv). */
+  /** The process environment. */
   env: NodeJS.ProcessEnv;
   layout: Layout;
   openssl: string;

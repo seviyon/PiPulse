@@ -32,7 +32,6 @@ const FULL_ROUTES = [
   '/api/notify (GET, HEAD)',
   '/api/session (GET, HEAD)',
   '/api/settings (GET, HEAD, PUT)',
-  '/health (GET, HEAD)',
   '/:id (PUT, DELETE)',
   '/:id/acknowledge (POST)',
   '/preview (POST)',
@@ -50,7 +49,6 @@ const MINIMAL_ROUTES = [
   '/api/metrics/latest (GET, HEAD)',
   '/api/notify (GET, HEAD)',
   '/api/session (GET, HEAD)',
-  '/health (GET, HEAD)',
   '/:id/acknowledge (POST)'
 ];
 

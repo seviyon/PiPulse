@@ -133,7 +133,7 @@ describe('the Host check on every request', () => {
   });
 
   it('answers 421 to a name that is not listed, on the API, health and the dashboard alike', async () => {
-    for (const url of ['/api/config', '/api/health', '/health', '/', '/api/live']) {
+    for (const url of ['/api/config', '/api/health', '/', '/api/live']) {
       const res = await get(['pi.example'], 'evil.example', url);
       expect(res.statusCode, url).toBe(421);
       expect(res.json()).toEqual({ error: 'host not allowed' });
@@ -174,7 +174,7 @@ describe('the Host check on every request', () => {
       await once(socket, 'connect');
       let received = '';
       socket.on('data', (chunk: Buffer) => (received += chunk.toString()));
-      const request = 'GET /health HTTP/1.1\r\nHost: evil.example\r\n\r\n';
+      const request = 'GET /api/health HTTP/1.1\r\nHost: evil.example\r\n\r\n';
       const refusals = () => received.match(/ 421 /g)?.length ?? 0;
       socket.write(request);
       await vi.waitFor(() => expect(refusals()).toBe(1));

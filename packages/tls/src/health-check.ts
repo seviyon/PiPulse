@@ -12,8 +12,8 @@ import { parseBundle, parseCertificateFile } from './common/pem.js';
 import { DEFAULT_RUNTIME_DIR, readRuntimeStatus, type RuntimeView } from './ca/runtime-status.js';
 
 export interface CheckResult {
-  /** 0 healthy, 1 unhealthy or not answering, 2 TLS verification failed. */
-  code: 0 | 1 | 2;
+  /** 0 healthy, 1 anything else; the message says which. */
+  code: 0 | 1;
   message: string;
 }
 
@@ -343,7 +343,7 @@ export async function checkHealth(
       finish(
         verificationFailure({ code, message: messageOf(error) })
           ? {
-              code: 2,
+              code: 1,
               message: `TLS verification failed: ${VERIFY_CODES.has(code) ? code : messageOf(error)}`
             }
           : { code: 1, message: `not answering: ${messageOf(error)}` }

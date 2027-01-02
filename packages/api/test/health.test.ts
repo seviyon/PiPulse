@@ -108,12 +108,6 @@ describe('GET /api/health', () => {
     expect((await app.inject('/api/health')).statusCode).toBe(200);
     await app.close();
   });
-
-  it('leaves the bare /health liveness route as it was', async () => {
-    const app = buildServer(db);
-    expect((await app.inject('/health')).json()).toEqual({ status: 'ok' });
-    await app.close();
-  });
 });
 
 describe('createHealth alert checks', () => {

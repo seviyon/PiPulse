@@ -29,12 +29,6 @@ PIPULSE_DB_PATH=~/pipulse-data/pipulse.sqlite PIPULSE_PORT=8889 \
   node --disable-warning=ExperimentalWarning packages/api/dist/server.js
 ```
 
-To run only the collector daemon, without the API (writes to `PIPULSE_DB_PATH`, default `./pipulse.sqlite`; stop with Ctrl-C):
-
-```bash
-PIPULSE_DB_PATH=~/pipulse-data/pipulse.sqlite npm run start --workspace=packages/collector
-```
-
 > For dashboard development, run the server (`npm run dev`) and, in a second terminal, `npm run dev --workspace=packages/web`. Vite serves the dashboard on port 5173 and proxies `/api` and the WebSocket to the server (`PIPULSE_API`, default `http://localhost:8889`).
 
 ## Naming tests
@@ -43,7 +37,7 @@ A test file is named after the module it tests, so it sorts next to it: `ca/lock
 
 ## Fuzz tests
 
-The parsers written by hand (PEM files, the certificate constraint reader, the TLS state files, the env file, the `Host` and `Cookie` headers, durations, alert rules, the webhook file, IP addresses and subnets, and the output of `apt-get`) also have property tests: [fast-check](https://fast-check.dev/) generates and damages inputs and checks what must hold for all of them. They are the `*.fuzz.test.ts` files beside each package's other tests, and `npm test` runs them with a fixed seed and run count, so every run sees the same inputs. Each package that has them has its own copy of the settings in `test/fuzz.ts`.
+The parsers written by hand (PEM files, the certificate constraint reader, the TLS state files, the `Host` and `Cookie` headers, durations, alert rules, the webhook file, IP addresses and subnets, and the output of `apt-get`) also have property tests: [fast-check](https://fast-check.dev/) generates and damages inputs and checks what must hold for all of them. They are the `*.fuzz.test.ts` files beside each package's other tests, and `npm test` runs them with a fixed seed and run count, so every run sees the same inputs. Each package that has them has its own copy of the settings in `test/fuzz.ts`.
 
 For a long pass over new inputs, from the repository root after `npm run build`:
 

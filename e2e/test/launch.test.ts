@@ -124,7 +124,7 @@ describe('startServer', () => {
     const server = await start({});
     const { dir, port } = server;
     await server.halt();
-    await expect(fetch(`${server.baseUrl}/health`)).rejects.toThrow();
+    await expect(fetch(`${server.baseUrl}/api/health`)).rejects.toThrow();
     expect(existsSync(dir)).toBe(true);
     await server.restart();
     expect(server.port).toBe(port);

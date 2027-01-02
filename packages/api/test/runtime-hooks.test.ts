@@ -138,7 +138,7 @@ const peer = (port: number) =>
       {
         host: '127.0.0.1',
         port,
-        path: '/health',
+        path: '/api/session',
         ca: fixture('root-ca.crt'),
         servername: 'localhost',
         agent: false
@@ -622,14 +622,6 @@ describe('what is written and printed after it listens', () => {
     mkdirSync(join(dir, 'run'));
     await start();
     expect(existsSync(join(dir, 'run', 'tls-status.json'))).toBe(true);
-  });
-
-  it('writes the data-folder marker only for HTTPS, and says nothing when that works', async () => {
-    await start();
-    expect(existsSync(join(dir, 'tls-installed'))).toBe(false);
-    await start(httpsSettings(), (config) => ({ ...config, dbPath: join(dir, 'q.sqlite') }));
-    expect(existsSync(join(dir, 'tls-installed'))).toBe(true);
-    expect(printed(error)).not.toContain('[pipulse] ERROR:');
   });
 
   it('prints the certificate, its end date and fingerprint when it serves HTTPS', async () => {

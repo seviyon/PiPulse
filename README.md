@@ -13,7 +13,7 @@
 [![CodeRabbit reviews](https://img.shields.io/coderabbit/prs/github/seviyon/PiPulse)](https://coderabbit.ai)
 [![Docker image](https://img.shields.io/badge/ghcr.io-seviyon%2Fpipulse-2496ED?logo=docker&logoColor=white)](https://github.com/seviyon/PiPulse/pkgs/container/pipulse)
 
-A modern, from-scratch rewrite of [RPi-Monitor](https://github.com/RPi-Monitor/RPi-Monitor) — real-time system monitoring for a Raspberry Pi (or any Linux single-board computer), with a lightweight collector daemon, an embedded time-series store, and a fast web dashboard.
+A modern, from-scratch rewrite of [RPi-Monitor](https://github.com/RPi-Monitor/RPi-Monitor) — real-time system monitoring for a Raspberry Pi (or any Linux single-board computer), with a lightweight collector, an embedded time-series store, and a fast web dashboard.
 
 
 > **Status: in daily use, still before 1.0.** All [roadmap](#roadmap) phases are done, and PiPulse has replaced RPi-Monitor on the reference Pi, a Raspberry Pi 2 (armv7l, since retired: PiPulse now ships for 64-bit Docker hosts only).

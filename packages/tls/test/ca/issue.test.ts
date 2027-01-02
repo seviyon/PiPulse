@@ -106,8 +106,8 @@ const text = (pem: string) =>
   execFileSync(TEST_OPENSSL, ['x509', '-noout', '-text'], { input: pem }).toString();
 
 describe('parseOpensslVersion', () => {
-  it('accepts OpenSSL 1.1.1, 3.x and 4.x, refuses LibreSSL and nonsense', () => {
-    expect(parseOpensslVersion('OpenSSL 1.1.1w  11 Sep 2023')).toBe('1.1.1w');
+  it('accepts OpenSSL 3.x and 4.x, refuses LibreSSL and nonsense', () => {
+    expect(() => parseOpensslVersion('OpenSSL 1.1.1w  11 Sep 2023')).toThrow(IssueError);
     expect(parseOpensslVersion('OpenSSL 3.0.17 1 Jul 2025 (Library: OpenSSL 3.0.17)')).toBe(
       '3.0.17'
     );
@@ -119,7 +119,7 @@ describe('parseOpensslVersion', () => {
     expect(() => parseOpensslVersion('OpenSSL 5.0.0')).toThrow(IssueError);
     expect(() => parseOpensslVersion('OpenSSL 14.0.0')).toThrow(IssueError);
     expect(() => parseOpensslVersion('OpenSSL 4')).toThrow(IssueError);
-    expect(() => parseOpensslVersion('')).toThrow(/OpenSSL 1.1.1, 3.x or 4.x/);
+    expect(() => parseOpensslVersion('')).toThrow(/OpenSSL 3.x or 4.x/);
   });
 });
 
