@@ -8,8 +8,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { DatabaseSync } from 'node:sqlite';
 import { SCHEMA_VERSION } from '../src/index.js';
 
-// The server and the standalone collector can open one file at the same moment (a fresh install,
-// an upgrade that adds a migration). Separate processes are the point: node:sqlite is synchronous,
+// Two processes can open one file at the same moment (an old and a new container on one volume,
+// on a fresh install or an upgrade that adds a migration). Separate processes are the point: node:sqlite is synchronous,
 // so two connections in one process never overlap.
 const built = fileURLToPath(new URL('../dist/index.js', import.meta.url));
 let dir: string;

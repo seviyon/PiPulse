@@ -63,7 +63,7 @@ Open:
 
 ## Dashboard rules
 
-- `packages/web/src` is the shell plus a folder per area (`core`, `now`, `history`, `alerts`, `settings`, `updates`); tests mirror it. Import across areas only from `core/` (and `router.ts`, `build.ts`, `sign-in.tsx`); `test/module-layering.test.ts` enforces it.
+- `packages/web/src` is the shell plus a folder per area (`core`, `now`, `history`, `alerts`, `settings`); tests mirror it. Import across areas only from `core/` (and `router.ts`, `build.ts`, `sign-in.tsx`); `test/module-layering.test.ts` enforces it.
 - Server JSON enters only through the guards in `core/guards.ts`: a new endpoint or field gets a guard and a case in `test/core/guards.test.ts`, and optional fields are checked only when present. An id in a URL goes through `segment()`.
 - Requests go through `apiFetch` (`core/api.ts`), except the sign-in form, whose `401` must not read as an expired session.
 - The Content-Security-Policy allows only this server's files: no inline script or style, and `assetsInlineLimit` stays `0`.
