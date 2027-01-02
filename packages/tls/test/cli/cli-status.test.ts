@@ -114,7 +114,7 @@ describe('a reader that closes the pipe early', () => {
 describe('cli entry', () => {
   it('prints help without building a context, and a settings failure as one line', async () => {
     const boom = () => {
-      throw new Error("can't read /etc/pipulse/pipulse.env (EIO): fix it");
+      throw new Error('no context (EIO)');
     };
     const errors: string[] = [];
     const out: string[] = [];
@@ -137,7 +137,7 @@ describe('cli entry', () => {
     expect(errors).toEqual([]);
     expect(out).toHaveLength(2);
     expect(await cli(['status'], boom, (l) => errors.push(l))).toBe(1);
-    expect(errors).toEqual(["pipulse tls: can't read /etc/pipulse/pipulse.env (EIO): fix it"]);
+    expect(errors).toEqual(['pipulse tls: no context (EIO)']);
   });
 });
 

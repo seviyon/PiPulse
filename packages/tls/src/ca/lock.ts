@@ -393,8 +393,8 @@ function warnLockLost(): void {
 
 /**
  * Runs `fn` holding the one pipulse tls lock, so CA transactions, renewals and
- * mode switches from different processes (a manual new-ca, the hourly timer,
- * setup, the sidecar) never interleave. A holder in our PID namespace is
+ * mode switches from different processes (a manual new-ca, the sidecar) never
+ * interleave. A holder in our PID namespace is
  * judged by its pid and start time; one in another namespace (another
  * container on a shared volume) or on another boot by its heartbeat, the lock
  * file's mtime. A lock whose holder is gone, or older than staleMs, is cleared;

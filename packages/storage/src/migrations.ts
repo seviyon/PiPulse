@@ -262,7 +262,7 @@ const tooNew = (current: number) =>
 
 /**
  * Brings `db` up to SCHEMA_VERSION. Throws on a database from a newer PiPulse. Safe when several
- * processes open the same file at once (the server and the standalone collector): each step takes
+ * processes open the same file at once (for instance an old and a new container on one volume): each step takes
  * the write lock first and reads the version again under it, so a process that lost the race finds
  * the work done instead of running a migration a second time.
  */

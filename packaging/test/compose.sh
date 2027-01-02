@@ -1,7 +1,7 @@
 #!/bin/sh
 # compose.sh IMAGE — the compose deployment: healthy, owners and modes, the server can't
-# see the CA or write /tls, the marker, a stable CA, capabilities, a failing or stopped
-# sidecar never stops the server, the clock gate, and an existing volume staying on HTTP.
+# see the CA or write /tls, a stable CA, capabilities, a failing or stopped
+# sidecar never stops the server, the clock gate, and an existing volume getting HTTPS.
 set -eu
 image=$1
 repo=$(cd "$(dirname "$0")/../.." && pwd)
