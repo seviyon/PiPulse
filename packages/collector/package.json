@@ -12,6 +12,6 @@
   },
   "dependencies": {
     "@pipulse/storage": "*",
-    "systeminformation": "5.33.44"
+    "systeminformation": "5.33.45"
   }
 }
