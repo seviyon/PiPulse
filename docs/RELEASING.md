@@ -4,8 +4,7 @@ How versions get made, what a release publishes, and the one-time GitHub setup i
 
 ## How releases happen
 
-- **A release is a merged PR with a label.** Merging a PR into `main` with `release:patch`, `release:minor` or `release:major` makes the next version from the newest `v*` tag (the first release is `v0.6.0`). A PR without one of those labels releases nothing. Phase 6b ships as four PRs: 6b-1 (TLS core, own certificate) merges with `release:patch` (→ v0.6.3); 6b-2a (generated CA, opt-in) with `release:patch` (→ v0.6.4); 6b-2b (status, expiry alerts, Settings) with `release:patch` (→ v0.6.5); and 6b-2c (HTTPS by default) with `release:minor` (→ v0.7.0).
-- **Release-note hint for v0.6.3:** `/api/health` now reports `"status":"degraded"` (still HTTP 200) on an install that has a sign-in password but serves plain HTTP. Uptime monitors that match `"status":"ok"` should match `"monitoring":"ok"` instead.
+- **A release is a merged PR with a label.** Merging a PR into `main` with `release:patch`, `release:minor` or `release:major` makes the next version from the newest `v*` tag (the first release is `v0.6.0`). A PR without one of those labels releases nothing.
 - **Renovate releases only what ships.** Its PRs for runtime `dependencies`, the Docker base image, and every security alert carry `release:patch`, so they ship in a release of their own. Development tools, test libraries and action pins still update, but release nothing: they ride along with the next release. Patch and minor updates merge themselves once CI passes; majors wait for review.
 - **Or by hand:** Actions → _Release_ → _Run workflow_, from `main` (a run from any other branch stops before building anything), with a version (e.g. to redo a release whose run failed; the version must not be tagged yet).
 - **Releases queue one at a time** (the `publish` job holds the `release` concurrency group; builds run in parallel, and a run that releases nothing never waits). GitHub keeps one pending run per group, so when two releases wait behind a third, the older shows as _cancelled_: run it again with _Run workflow_ and its version. A run whose version was taken while it waited fails at the start of `publish`, before anything is published.
@@ -24,7 +23,7 @@ A PR that changes `packaging/`, the Dockerfile, `compose.yaml` or a workflow als
 
 ## One-time setup
 
-Do these once, before merging the Phase 6 PR.
+Do these once for a new repository.
 
 1. **Renovate.** Install the app at <https://github.com/apps/renovate> → _Configure_ → _Only select repositories_ → `PiPulse`. It opens an onboarding PR; merge it (it only confirms `renovate.json`).
 2. **Protect `main`.** Settings → Branches → add a rule for `main`: require a pull request, require status checks `build-and-test (26.x)`, `shellcheck`, `packaging`, `docker` and `e2e`. Settings → General → _Allow auto-merge_ (Renovate merges through it, so only green PRs merge).

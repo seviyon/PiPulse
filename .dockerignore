@@ -4,6 +4,5 @@ node_modules
 .git
 .superpowers
 .playwright-mcp
-out
 docs
 e2e

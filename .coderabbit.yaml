@@ -18,7 +18,6 @@ reviews:
     - '!package-lock.json'
     - '!packages/tls/test/fixtures/**/*.crt'
     - '!packages/tls/test/fixtures/**/*.key'
-    - '!packaging/node-keys/**'
     - '!**/dist/**'
 
   path_instructions:
@@ -68,7 +67,7 @@ reviews:
     - path: 'packages/web/src/**/*.{ts,tsx}'
       instructions: >
         Preact dashboard. Status must never be conveyed by colour alone
-        (icon + words). API calls go through apiFetch in api.ts, except the
+        (icon + words). API calls go through apiFetch in core/api.ts, except the
         sign-in POST. Check keyboard access and labels on forms.
 
     - path: 'packages/*/test/**'
@@ -90,8 +89,8 @@ reviews:
 
     - path: '.github/workflows/**'
       instructions: >
-        Actions pinned by commit digest. Node in workflows stays on 22, the
-        oldest supported line.
+        Actions pinned by commit digest. Node in workflows is 26, the same
+        line as the image and `engines`.
 
     - path: 'docs/superpowers/**'
       instructions: >

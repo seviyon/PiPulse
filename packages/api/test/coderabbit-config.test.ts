@@ -149,8 +149,6 @@ describe('CodeRabbit review file selection', () => {
     'packages/tls/test/fixtures/server.key',
     'packages/tls/test/fixtures/nested/server.crt',
     'packages/tls/test/fixtures/nested/server.key',
-    'packaging/node-keys/release.asc',
-    'packaging/node-keys/nested/release.asc',
     'dist/index.js',
     'packages/api/dist/index.js',
     'packages/web/dist/assets/app.js'
@@ -170,8 +168,7 @@ describe('CodeRabbit review file selection', () => {
     'packages/tls/test/fixtures/README.md',
     'packages/tls/src/server.key',
     'packages/tls/test/other/server.crt',
-    'packaging/fetch-node.sh',
-    'packaging/node-keys-backup/release.asc',
+    'packaging/next-version.sh',
     'packages/api/src/distinct/index.ts',
     'packages/api/src/dist.ts',
     'docs/PLAN.md'
@@ -205,7 +202,7 @@ describe('CodeRabbit path guidance', () => {
     ['packages/alerts/src/rules.ts', ['packages/*/src/**/*.ts', 'packages/alerts/src/**']],
     ['packages/notify/src/sender.ts', ['packages/*/src/**/*.ts', 'packages/notify/src/**']],
     ['packages/tls/src/pem.ts', ['packages/*/src/**/*.ts', 'packages/tls/src/**']],
-    ['packages/web/src/api.ts', ['packages/*/src/**/*.ts', 'packages/web/src/**/*.{ts,tsx}']],
+    ['packages/web/src/core/api.ts', ['packages/*/src/**/*.ts', 'packages/web/src/**/*.{ts,tsx}']],
     ['packages/web/src/components/tile.tsx', ['packages/web/src/**/*.{ts,tsx}']],
     ['packages/web/test/tile.test.tsx', ['packages/*/test/**']],
     ['packages/api/test/nested/auth.test.ts', ['packages/*/test/**']],
