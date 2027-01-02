@@ -35,49 +35,6 @@ describe('<Tile> without a reading', () => {
   });
 });
 
-describe('<Tile> for a plugin that cannot run here', () => {
-  it('says why instead of waiting for readings', () => {
-    render(
-      <Tile
-        plugin={{ ...plugin, unavailable: 'Not available in Docker' }}
-        latest={undefined}
-        series={[]}
-        now={1_000_000 + 60_000}
-        waitingSince={1_000_000}
-        rules={[]}
-        windowMs={900_000}
-      />,
-      root
-    );
-    expect(root.textContent).toContain('Not available in Docker');
-    expect(root.textContent).not.toContain('Waiting for the first reading');
-    expect(root.textContent).not.toContain('No readings yet');
-  });
-});
-
-describe('<Tile> for throttle flags', () => {
-  it('shows the decoded state with no meter or sparkline', () => {
-    const throttled = { id: 'throttled', label: 'Throttling', unit: 'flags', intervalMs: 10_000 };
-    const now = 1_000_000;
-    const series = [0, 5000].map((ago) => ({ ts: now - ago, metric: 'throttled', value: 0 }));
-    render(
-      <Tile
-        plugin={throttled}
-        latest={series[1]}
-        series={series}
-        now={now}
-        waitingSince={now}
-        rules={[]}
-        windowMs={900_000}
-      />,
-      root
-    );
-    expect(root.textContent).toContain('None');
-    expect(root.querySelector('[role="meter"]')).toBeNull();
-    expect(root.querySelector('.spark')).toBeNull();
-  });
-});
-
 describe('<Tile> meter', () => {
   it('uses the max it is given, e.g. memory against the device total', () => {
     const memory = { id: 'memory_used', label: 'Memory used', unit: 'MB', intervalMs: 5000 };

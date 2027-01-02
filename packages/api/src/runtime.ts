@@ -13,7 +13,6 @@ import {
 } from '@pipulse/storage';
 import {
   builtinPlugins,
-  describePluginError,
   readDeviceInfo,
   startScheduler,
   type CollectorPlugin
@@ -35,7 +34,6 @@ import {
 import { hostName, type CertificateProvider } from '@pipulse/tls';
 import { buildServer } from './app.js';
 import { refuse, StartupError, type PiPulseConfig } from './config.js';
-import { CONTAINER_UNAVAILABLE, splitForContainer } from './container.js';
 import { createFeed, createLiveFeed } from './feed.js';
 import { createHealth } from './health.js';
 import type { DeviceInfo } from './options.js';
@@ -114,14 +112,8 @@ export async function startServer(
   const shutdownTimeoutMs = overrides.shutdownTimeoutMs ?? SHUTDOWN_TIMEOUT_MS;
   for (const warning of config.warnings) console.warn(warning);
 
-  // In a container (the Docker image sets these) the firmware plugins can't run, and
-  // the host's OS name and Pi model are mounted under PIPULSE_HOST_ROOT.
   const plugins = overrides.plugins ?? builtinPlugins;
-  const { run: runPlugins, unavailable } = splitForContainer(plugins, config.inContainer);
   const metrics = plugins.map(({ id, intervalMs }) => ({ id, intervalMs }));
-  // What the engine watches: only plugins that run here, so the '*' silence rule
-  // (not_collecting) never waits on a plugin a container can't schedule.
-  const runMetrics = runPlugins.map(({ id, intervalMs }) => ({ id, intervalMs }));
 
   // Read before the startup load, so a renewal landing in between is still picked up.
   const initialSignature = initialSignatureOf(config.tls);
@@ -205,13 +197,7 @@ export async function startServer(
       allowedOrigins: config.allowedOrigins,
       allowedHosts: config.allowedHosts,
       ...(existsSync(config.webDir) ? { webRoot: config.webDir } : {}),
-      plugins: plugins.map(({ id, label, unit, intervalMs }) => ({
-        id,
-        label,
-        unit,
-        intervalMs,
-        ...(unavailable.has(id) ? { unavailable: CONTAINER_UNAVAILABLE } : {})
-      })),
+      plugins: plugins.map(({ id, label, unit, intervalMs }) => ({ id, label, unit, intervalMs })),
       alertRules: { source: rules, recheck: () => engine.alerts?.check() },
       alertFeed,
       auth: {
@@ -268,19 +254,19 @@ export async function startServer(
         console.error('[pipulse] housekeeping failed:', error);
       }
     });
-    parts.scheduler = startScheduler(db, runPlugins, {
+    parts.scheduler = startScheduler(db, plugins, {
       onSample: (sample) => {
         health.markReading();
         live.publish(sample);
       },
       onError: (plugin, error) => {
-        console.error(`[pipulse] ${plugin.id} failed:`, describePluginError(error));
+        console.error(`[pipulse] ${plugin.id} failed:`, error);
       }
     });
     // Checks every alert rule now and then every 15 s; raises and clears go to /api/live.
     parts.alerts = engine.alerts = startAlerts(db, {
       rules: rulesInForce,
-      metrics: runMetrics,
+      metrics: metrics,
       context: certificateAlertContext(config.tls, () => tls.provider),
       onNotice: (message) => console.warn(`[pipulse] ${message}`),
       onCheck: () => health.markAlertCheck(),

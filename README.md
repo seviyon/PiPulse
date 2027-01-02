@@ -24,7 +24,7 @@ The original RPi-Monitor is a great idea that hasn't had a real release since 20
 
 ## Features
 
-- Live dashboard over WebSocket: CPU load, frequency and voltage, throttling, temperature, memory, swap, disk and boot partition usage, network throughput
+- Live dashboard over WebSocket: CPU load and frequency, temperature, memory, swap, disk and boot partition usage, network throughput
 - History page with zoomable charts from 1 hour to 1 year, kept in an embedded database with configurable retention
 - Alerts with hysteresis, edited in the browser or in a rules file, with acknowledging and webhook notifications (e.g. [Apprise](https://github.com/caronc/apprise))
 - HTTPS by default on a fresh install, from a certificate authority made for that Pi, or your own certificate

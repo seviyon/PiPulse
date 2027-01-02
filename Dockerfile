@@ -27,7 +27,6 @@ COPY --chmod=755 packaging/pipulse /usr/bin/pipulse
 ENV PIPULSE_DB_PATH=/data/pipulse.sqlite \
     PIPULSE_WEB_DIR=/opt/pipulse/app/packages/web/dist \
     PIPULSE_HOST_ROOT=/host \
-    PIPULSE_IN_CONTAINER=true \
     PIPULSE_TLS_DIR=/tls \
     PIPULSE_TLS_CA_DIR=/tls-ca \
     PIPULSE_TLS_TIMESYNC_DIR=/host-timesync \

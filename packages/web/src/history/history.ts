@@ -26,16 +26,12 @@ const pairs = [
   }
 ];
 
-/**
- * One chart per metric, except known pairs that share a chart. Flag
- * metrics (the throttle bitmask) have no magnitude to plot and are skipped.
- */
+/** One chart per metric, except known pairs that share a chart. */
 export function chartGroups(plugins: PluginInfo[]): ChartGroup[] {
   const groups: ChartGroup[] = [];
   const done = new Set<string>();
   for (const plugin of plugins) {
-    // Flags have no magnitude to chart; an unavailable plugin has nothing to show.
-    if (plugin.unit === 'flags' || plugin.unavailable || done.has(plugin.id)) continue;
+    if (done.has(plugin.id)) continue;
     const pair = pairs.find(
       (candidate) =>
         candidate.metrics.some((metric) => metric.id === plugin.id) &&

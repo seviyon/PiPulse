@@ -179,9 +179,7 @@ export const isConfig: Guard<Config> = shape({
     memoryTotalMb: optional(num),
     cpus: optional(num)
   }),
-  plugins: arrayOf(
-    shape({ id: str, label: str, unit: str, intervalMs: num, unavailable: optional(str) })
-  ),
+  plugins: arrayOf(shape({ id: str, label: str, unit: str, intervalMs: num })),
   serverTime: optional(num),
   uptimeMs: optional(num),
   rules: optional(isRules),

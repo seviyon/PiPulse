@@ -23,11 +23,6 @@ export function formatValue(value: number, unit: string): FormattedValue {
         : { text: round(value, 0), unit };
     case 'MHz':
       return { text: round(value, 0), unit };
-    case 'flags':
-      // vcgencmd's throttle bitmask: low bits are happening now, bits 16+ since boot.
-      if ((value & 0xf) !== 0) return { text: 'Now', unit: '' };
-      if (value !== 0) return { text: 'Since boot', unit: '' };
-      return { text: 'None', unit: '' };
     case 'B':
       if (value >= 1e9) return { text: round(value / 1e9, 1), unit: 'GB' };
       if (value >= 1e6) return { text: round(value / 1e6, 1), unit: 'MB' };

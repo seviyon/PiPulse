@@ -92,8 +92,8 @@ export function formatDuration(ms: number): string {
 }
 
 export function formatValue(value: number, unit: string): string {
-  const text = unit === 'flags' ? `0x${value.toString(16)}` : String(Number(value.toFixed(1)));
-  return unit && unit !== 'flags' ? `${text} ${unit}` : text;
+  const text = String(Number(value.toFixed(1)));
+  return unit ? `${text} ${unit}` : text;
 }
 
 export function fieldsFor(

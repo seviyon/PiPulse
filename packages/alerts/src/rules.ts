@@ -88,22 +88,6 @@ export function builtinRules(cores: number, options: { certificate?: boolean } =
       message: 'CPU running hot'
     }),
     rule({
-      id: 'throttled_now',
-      metric: 'throttled',
-      bitsSet: 0xf,
-      forMs: MIN,
-      severity: 'critical',
-      message: 'Throttling now'
-    }),
-    rule({
-      id: 'throttled_before',
-      metric: 'throttled',
-      bitsSet: 0xf0000,
-      forMs: 0,
-      severity: 'warning',
-      message: 'Throttled since boot'
-    }),
-    rule({
       id: 'disk_filling',
       metric: 'disk_used',
       atLeast: 70,

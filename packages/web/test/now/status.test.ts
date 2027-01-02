@@ -31,18 +31,11 @@ const rules: Rule[] = [
     message: 'Disk filling up'
   }),
   rule({
-    id: 'throttled_now',
-    metric: 'throttled',
-    bitsSet: 0xf,
+    id: 'bit_set',
+    metric: 'bits',
+    bitsSet: 0x4,
     severity: 'critical',
-    message: 'Throttling now'
-  }),
-  rule({
-    id: 'throttled_before',
-    metric: 'throttled',
-    bitsSet: 0xf0000,
-    severity: 'warning',
-    message: 'Throttled since boot'
+    message: 'Bit set'
   }),
   rule({
     id: 'not_collecting',
@@ -60,9 +53,8 @@ describe('statusFor', () => {
     ['cpu_temperature', 81, 'critical'],
     ['disk_used', 69.9, 'ok'],
     ['disk_used', 70, 'warning'],
-    ['throttled', 0, 'ok'],
-    ['throttled', 0x50000, 'warning'],
-    ['throttled', 0x50005, 'critical'],
+    ['bits', 0x3, 'ok'],
+    ['bits', 0x5, 'critical'],
     ['network_rx', 1e9, 'ok']
   ])('%s at %s is %s', (metric, value, level) => {
     expect(statusFor(rules, metric, value).level).toBe(level);
@@ -72,13 +64,6 @@ describe('statusFor', () => {
     expect(statusFor(rules, 'cpu_temperature', 81).label).toBe('CPU running hot');
     expect(statusFor(rules, 'disk_used', 85).label).toBe('Disk filling up');
     expect(statusFor(rules, 'cpu_temperature', 50).label).toBeUndefined();
-  });
-
-  it('decodes throttle bits rather than repeating the rule message', () => {
-    expect(statusFor(rules, 'throttled', 0x50005).label).toBe('Under-voltage, throttled');
-    expect(statusFor(rules, 'throttled', 0x50000).label).toBe(
-      'Under-voltage, throttled since boot'
-    );
   });
 
   it('shows nothing without rules (an older server)', () => {

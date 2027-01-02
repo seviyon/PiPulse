@@ -239,13 +239,6 @@ p {
   letter-spacing: -0.02em;
 }
 
-/* A reading that is words ("Since boot"), not a number: the numeric size would shout. */
-.reading-text .value {
-  font-size: 1.75rem;
-  line-height: 1.2;
-  letter-spacing: 0;
-}
-
 .reading .unit {
   font-size: 1.125rem;
   font-weight: 600;

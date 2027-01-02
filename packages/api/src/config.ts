@@ -36,7 +36,6 @@ export interface PiPulseConfig {
   allowedOrigins: string[];
   /** PIPULSE_ALLOWED_HOSTS, with the host's own names added when it is set; empty = no check. */
   allowedHosts: string[];
-  inContainer: boolean;
   hostRoot?: string;
   auth: AuthConfig;
   tls: TlsConfig;
@@ -107,7 +106,6 @@ export function loadConfig(env: NodeJS.ProcessEnv): PiPulseConfig {
       .map((origin) => origin.trim())
       .filter((origin) => origin !== ''),
     allowedHosts,
-    inContainer: env['PIPULSE_IN_CONTAINER'] === 'true',
     ...(hostRoot ? { hostRoot } : {}),
     auth,
     tls,

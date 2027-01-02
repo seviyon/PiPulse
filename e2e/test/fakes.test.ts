@@ -53,10 +53,10 @@ describe('fake plugins', () => {
   it('collect what the readings file holds, and null for what it does not', async () => {
     const path = join(dir, 'readings.json');
     process.env[READINGS_ENV] = path;
-    writeFileSync(path, JSON.stringify({ cpu_load: 55.5, throttled: null }));
+    writeFileSync(path, JSON.stringify({ cpu_load: 55.5, disk_used: null }));
     const collect = (id: string) => fakePlugins.find((p) => p.id === id)!.collect();
     expect(await collect('cpu_load')).toBe(55.5);
-    expect(await collect('throttled')).toBeNull();
+    expect(await collect('disk_used')).toBeNull();
     expect(await collect('memory_used')).toBeNull();
     writeFileSync(path, JSON.stringify({ cpu_load: 71 }));
     expect(await collect('cpu_load')).toBe(71);
@@ -72,8 +72,8 @@ describe('readings file', () => {
   it('writeReadings leaves no temp file behind and never exposes a partial file', () => {
     const path = join(dir, 'readings.json');
     for (let i = 0; i < 200; i++) {
-      writeReadings(path, { cpu_load: i, memory_used: i + 0.5, throttled: null });
-      expect(readReadings(path)).toEqual({ cpu_load: i, memory_used: i + 0.5, throttled: null });
+      writeReadings(path, { cpu_load: i, memory_used: i + 0.5, disk_used: null });
+      expect(readReadings(path)).toEqual({ cpu_load: i, memory_used: i + 0.5, disk_used: null });
     }
     expect(readdirSync(dir)).toEqual(['readings.json']);
   });
