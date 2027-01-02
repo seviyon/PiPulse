@@ -76,6 +76,15 @@ describe('F1: a first start with an operator certificate and no TLS folder', () 
     expect(await firstStart(run)).toBe(0);
     expect(readState(run.layout)).toBe('https');
   });
+
+  it('makes the folder for the record under PIPULSE_TLS=off too, and says no CA was made', async () => {
+    const tls = join(dir, 'tls');
+    const run = operator(tls);
+    run.env['PIPULSE_TLS'] = 'off';
+    expect(await firstStart(run)).toBe(0);
+    expect(readState(run.layout)).toBe('legacy-http');
+    expect(run.lines).toContain('PIPULSE_TLS=off: plain HTTP; no CA made');
+  });
 });
 
 describe('F2: a clock that ran ahead and came back', () => {
