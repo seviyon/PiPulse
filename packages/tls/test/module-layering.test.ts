@@ -21,7 +21,7 @@ const RANKS: Record<string, number> = {
   'index.ts': 6
 };
 const FILES: Record<string, string[]> = {
-  common: ['commands', 'envfile', 'files', 'hostname', 'pem', 'proc'],
+  common: ['commands', 'files', 'hostname', 'pem', 'proc'],
   settings: ['clock', 'config'],
   inspect: ['inspect', 'reload', 'replacement', 'x509-constraints'],
   ca: [

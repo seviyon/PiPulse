@@ -9,14 +9,6 @@ import { loadConfig, StartupError } from '../src/config.js';
 import { startServer, type RunningServer } from '../src/runtime.js';
 import { fixture } from '../../tls/test/helpers.js';
 
-// The real marker writer, unless a test makes it report a problem (a folder where the file goes
-// counts as "already there", and a read-only folder would not stop a root test run).
-vi.mock('../src/tls-status.js', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../src/tls-status.js')>();
-  return { ...actual, writeTlsMarker: vi.fn(actual.writeTlsMarker) };
-});
-const { writeTlsMarker } = await import('../src/tls-status.js');
-
 let dir: string;
 const running: RunningServer[] = [];
 beforeEach(() => {
@@ -116,34 +108,21 @@ describe('startServer', () => {
     const server = await start();
     const { host, port } = server.address();
     expect(port).toBeGreaterThan(0);
-    expect(await (await fetch(`http://${host}:${port}/health`)).json()).toEqual({ status: 'ok' });
+    expect((await fetch(`http://${host}:${port}/api/session`)).status).toBe(200);
     const config = (await (await fetch(`http://${host}:${port}/api/config`)).json()) as {
       plugins: Array<{ id: string }>;
     };
     expect(config.plugins.map((p) => p.id)).toEqual(builtinPlugins.map((p) => p.id));
     await expect(server.stop()).resolves.toEqual({ drained: true });
-    await expect(fetch(`http://${host}:${port}/health`)).rejects.toThrow();
+    await expect(fetch(`http://${host}:${port}/api/session`)).rejects.toThrow();
   });
 
-  it('starts over HTTPS, writes the data-folder marker, and reports the transport', async () => {
+  it('starts over HTTPS, and reports the transport', async () => {
     const server = await start(goodHttps());
     const health = (await trustedJson(server.address().port, '/api/health')) as {
       transport: string;
     };
     expect(health.transport).toBe('https');
-    expect(existsSync(join(dir, 'tls-installed'))).toBe(true);
-  });
-
-  it('says so, loudly, when the data-folder marker cannot be written', async () => {
-    vi.mocked(writeTlsMarker).mockReturnValueOnce('tls-installed could not be written (EACCES)');
-    const server = await start(goodHttps());
-    expect(vi.mocked(console.error).mock.calls.flat().join('\n')).toContain(
-      '[pipulse] ERROR: tls-installed could not be written (EACCES): if the TLS folder is ever lost'
-    );
-    const config = (await trustedJson(server.address().port, '/api/config')) as {
-      tls?: { markerProblem?: string };
-    };
-    expect(JSON.stringify(config)).toContain('EACCES');
   });
 
   it('starts, with a SEVERE line, with an expired certificate', async () => {

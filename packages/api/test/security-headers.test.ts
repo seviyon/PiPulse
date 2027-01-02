@@ -27,21 +27,16 @@ const get = (url: string, options: Parameters<typeof buildServer>[1] = {}) =>
   buildServer(db, { webRoot, ...options }).inject({ method: 'GET', url });
 
 describe('browser defenses on every response', () => {
-  it.each([
-    '/',
-    '/assets/app.js',
-    '/api/config',
-    '/api/health',
-    '/health',
-    '/no/such/page',
-    '/api/nothing'
-  ])('%s: a strict CSP that also forbids framing, no sniffing, no referrer', async (url) => {
-    const res = await get(url);
-    expect(res.headers['content-security-policy']).toBe(CSP);
-    expect(res.headers['x-frame-options']).toBe('DENY');
-    expect(res.headers['x-content-type-options']).toBe('nosniff');
-    expect(res.headers['referrer-policy']).toBe('no-referrer');
-  });
+  it.each(['/', '/assets/app.js', '/api/config', '/api/health', '/no/such/page', '/api/nothing'])(
+    '%s: a strict CSP that also forbids framing, no sniffing, no referrer',
+    async (url) => {
+      const res = await get(url);
+      expect(res.headers['content-security-policy']).toBe(CSP);
+      expect(res.headers['x-frame-options']).toBe('DENY');
+      expect(res.headers['x-content-type-options']).toBe('nosniff');
+      expect(res.headers['referrer-policy']).toBe('no-referrer');
+    }
+  );
 
   it('also on the answers the auth hook and the host check give before a route runs', async () => {
     const passwordHash = parsePasswordHash(await hashPassword('x', { N: 1024, r: 8, p: 1 }));

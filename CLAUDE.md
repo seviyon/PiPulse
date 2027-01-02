@@ -47,7 +47,7 @@ Open:
 - Startup is `loadConfig` (pure: reads and validates, creates nothing) then `startServer` (the wiring, with an idempotent `stop()`); `server.ts` is only the entry. A new setting is read in `config.ts`; a new part that starts or stops goes in `runtime.ts`'s start and `stopParts` together. Server tests use `startServer(config, { plugins, device })` with a fake plugin for every built-in id.
 - Every request goes through the one auth hook in `packages/api/src/auth-routes.ts`; never check auth inside a route. The hook decides on the matched route, never the raw URL.
 - An upgrade request that is answered with an error must have its socket destroyed (the first `onRequest` hook in `app.ts`), or descriptors leak.
-- `/health` (bare liveness) and `/api/health` (public, enums only) are distinct: don't merge them.
+- `/api/health` is public and answers with enums only.
 - `PIPULSE_TRUST_PROXY` stays out until a reverse proxy really fronts PiPulse. HSTS stays opt-in: it ignores ports, so it would break other HTTP services on the same host.
 - Saved settings are read live (`retentionSource()`), never cached at startup.
 - The Pi has no RTC, so the wall clock can be wrong: uptime and intervals use the monotonic clock, rollups and certificate alerts don't believe a clock that jumped ahead, and readings stamped in the future are ignored.
@@ -63,7 +63,7 @@ Open:
 
 ## Dashboard rules
 
-- `packages/web/src` is the shell plus a folder per area (`core`, `now`, `history`, `alerts`, `settings`, `updates`); tests mirror it. Import across areas only from `core/` (and `router.ts`, `build.ts`, `sign-in.tsx`); `test/module-layering.test.ts` enforces it.
+- `packages/web/src` is the shell plus a folder per area (`core`, `now`, `history`, `alerts`, `settings`); tests mirror it. Import across areas only from `core/` (and `router.ts`, `build.ts`, `sign-in.tsx`); `test/module-layering.test.ts` enforces it.
 - Server JSON enters only through the guards in `core/guards.ts`: a new endpoint or field gets a guard and a case in `test/core/guards.test.ts`, and optional fields are checked only when present. An id in a URL goes through `segment()`.
 - Requests go through `apiFetch` (`core/api.ts`), except the sign-in form, whose `401` must not read as an expired session.
 - The Content-Security-Policy allows only this server's files: no inline script or style, and `assetsInlineLimit` stays `0`.
@@ -81,7 +81,7 @@ Open:
 - Nothing issues on an unsynced clock.
 - Every write under the TLS folders goes through `writeAtomic`; check paths with `pathExists`, never `existsSync`, wherever "absent" would skip a step or make a second CA.
 - Commands that change the CA or mode run under `withLock` and call `recover()` only where they may write; `status` and `export-ca` never lock, recover or clean.
-- Show the CA fingerprint only over local channels. `pipulse.env` is read as data, never sourced.
+- Show the CA fingerprint only over local channels. Settings come from the environment (compose passes `pipulse.env` into every service); nothing reads or sources the file.
 - `/run/pipulse/tls-status.json` is untrusted: validate it, and pass text through `printable()` before printing.
 - The health check never disables verification.
 - Use `X509Certificate.checkIP` for an IP identity (`checkServerIdentity` can't match IPv6 literals).

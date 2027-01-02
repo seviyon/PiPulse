@@ -109,7 +109,7 @@ describe('a refused request that carries an Upgrade header', () => {
 
 describe('a normal request without an Upgrade header', () => {
   it('keeps its connection open (keep-alive is unchanged)', async () => {
-    const result = await exchange({}, 'GET /health HTTP/1.1\r\nHost: x\r\n\r\n', 400);
+    const result = await exchange({}, 'GET /api/health HTTP/1.1\r\nHost: x\r\n\r\n', 400);
     expect(result.status).toMatch(/ 200 /);
     expect(result.closed).toBe(false);
   });
@@ -159,7 +159,7 @@ describe('limits on what one client can hold open', () => {
       await once(first, 'close');
       await vi.waitFor(async () => {
         const again = await open();
-        again.write('GET /health HTTP/1.1\r\nHost: x\r\n\r\n');
+        again.write('GET /api/health HTTP/1.1\r\nHost: x\r\n\r\n');
         const [data] = (await once(again, 'data')) as [Buffer];
         again.destroy();
         expect(data.toString()).toMatch(/ 200 /);

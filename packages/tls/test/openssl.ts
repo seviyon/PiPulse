@@ -18,9 +18,9 @@ function find(): string {
   for (const path of candidates) {
     if (!path || !existsSync(path)) continue;
     const version = execFileSync(path, ['version']).toString();
-    if (/^OpenSSL (1\.1\.1|3\.|4\.)/.test(version)) return path;
+    if (/^OpenSSL (3\.|4\.)/.test(version)) return path;
   }
-  throw new Error('the tls tests need OpenSSL 1.1.1, 3.x or 4.x: set PIPULSE_TEST_OPENSSL');
+  throw new Error('the tls tests need OpenSSL 3.x or 4.x: set PIPULSE_TEST_OPENSSL');
 }
 
 export const TEST_OPENSSL = find();

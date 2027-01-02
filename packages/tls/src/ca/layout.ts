@@ -298,7 +298,7 @@ export function readState(layout: Layout): StateMode | undefined {
   }
 }
 
-/** state.json is data, never sourced: written only by setup (through the CLI), the CLI and the sidecar. */
+/** state.json is data, never sourced: written only by the CLI and the sidecar. */
 export function writeState(layout: Layout, mode: StateMode, hook?: FsHook | undefined): void {
   writeAtomic(paths(layout).state, `${JSON.stringify({ version: 1, mode })}\n`, {
     mode: MODES.state,

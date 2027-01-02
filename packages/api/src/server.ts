@@ -3,7 +3,7 @@ import { SHUTDOWN_TIMEOUT_MS, startServer, type RunningServer } from './runtime.
 
 /**
  * PiPulse server: one process that runs the collector scheduler and serves the REST API plus the
- * /api/live WebSocket. Shuts down cleanly on SIGINT/SIGTERM (systemd and `docker stop` both send
+ * /api/live WebSocket. Shuts down cleanly on SIGINT/SIGTERM (`docker stop` sends
  * SIGTERM). The settings are read by loadConfig and the wiring is startServer's; this file only
  * decides what the process prints and which code it exits with.
  */
@@ -42,7 +42,7 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) {
 
 // The signal handlers are installed before startup begins (startServer opens the database
 // synchronously, so they must already be there), and shutdown() waits for the start: a
-// SIGTERM from systemd or `docker stop` while the server is still opening its database or binding
+// SIGTERM from `docker stop` while the server is still opening its database or binding
 // its port waits for the start to finish and then stops cleanly, instead of killing the process
 // with Node's default handler (no drain, no db.close).
 const starting: Promise<RunningServer> = (async () => {

@@ -1,7 +1,7 @@
 #!/bin/sh
 # compose.sh IMAGE — the compose deployment: healthy, owners and modes, the server can't
-# see the CA or write /tls, the marker, a stable CA, capabilities, a failing or stopped
-# sidecar never stops the server, the clock gate, and an existing volume staying on HTTP.
+# see the CA or write /tls, a stable CA, capabilities, a failing or stopped
+# sidecar never stops the server, the clock gate, and an existing volume getting HTTPS.
 set -eu
 image=$1
 repo=$(cd "$(dirname "$0")/../.." && pwd)
@@ -34,7 +34,7 @@ dc exec -T pipulse pipulse tls status | grep -q "DNS:.*$host" && ok "the certifi
 dc exec -T pipulse test ! -e /tls-ca && ok 'the server has no CA volume' || bad 'the server has no CA volume'
 if dc exec -T pipulse touch /tls/intruder 2>/dev/null; then bad 'the server cannot write /tls'; else ok 'the server cannot write /tls'; fi
 dc exec -T pipulse cat /tls/leaf.pem >/dev/null && ok 'the server reads leaf.pem' || bad 'the server reads leaf.pem'
-dc exec -T pipulse test -e /data/tls-installed && ok 'the server marked the data as served over HTTPS' || bad 'tls-installed marker'
+
 dc exec -T pipulse node /opt/pipulse/app/packages/tls/dist/health-check.js && ok 'verified HTTPS from inside' || bad 'verified HTTPS from inside'
 dc exec -T -e NODE_EXTRA_CA_CERTS=/tls/ca.crt pipulse node -e "fetch('https://localhost:'+(process.env.PIPULSE_PORT||8889)+'/api/config').then(r=>r.json()).then(j=>process.stdout.write(j.device.hostname))" 2>/dev/null | grep -qx "$host" && ok 'the dashboard header shows the host name' || bad 'the dashboard header shows the host name'
 dc exec -T pipulse pipulse tls status | grep -q 'HTTPS, pid' && ok 'status sees the running server' || bad 'status sees the running server'
@@ -67,11 +67,11 @@ dc exec -T -e PIPULSE_TLS_TIMESYNC_DIR=/nonexistent -e PIPULSE_TLS_CLOCK=trust p
 dc down -v >/dev/null 2>&1
 mkdir -p "$work/timesync" && touch "$work/timesync/synchronized"
 
-# An existing data volume (an HTTP install) stays on HTTP, with HTTPS prepared.
+# An existing data volume with no state.json gets HTTPS like a fresh one.
 docker volume create pipulse-test_pipulse-data >/dev/null
 docker run --rm -u 0 -v pipulse-test_pipulse-data:/data --entrypoint sh "$image" -c 'touch /data/pipulse.sqlite && chown -R 999:999 /data'
 dc up -d >/dev/null 2>&1
 for _ in $(seq 1 120); do healthy pipulse && break; sleep 1; done
-dc exec -T pipulse-tls cat /tls/state.json | grep -q legacy-http && ok 'existing data stays on HTTP' || bad 'existing data stays on HTTP'
-dc logs pipulse | grep -q 'HTTPS is ready: docker compose run --rm pipulse-tls pipulse tls enable --yes' && ok 'the server says how to enable HTTPS' || bad 'the server says how to enable HTTPS'
+healthy pipulse && ok 'existing data: the server is healthy' || { dc logs; bad 'existing data: the server is healthy'; }
+dc exec -T pipulse-tls cat /tls/state.json | grep -q '"https"' && ok 'existing data gets HTTPS' || bad 'existing data gets HTTPS'
 exit $fail

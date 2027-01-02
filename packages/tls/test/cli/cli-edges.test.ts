@@ -1,10 +1,10 @@
 import { X509Certificate } from 'node:crypto';
-import { chmodSync, existsSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { askYesNo, defaultContext, lockFor, main } from '../../src/cli.js';
-import { initChoosesMode } from '../../src/cli/cmd-init.js';
+import { firstStart } from '../../src/cli/cmd-init.js';
 import { readClock } from '../../src/settings/clock.js';
 import { collectStatus, formatStatus } from '../../src/cli/cmd-status.js';
 import { paths, readMeta, readState, writeState } from '../../src/ca/layout.js';
@@ -69,13 +69,21 @@ function operator(tls: string, overrides: Parameters<typeof testContext>[1] = {}
   });
 }
 
-describe('F1: init --mode auto with an operator certificate and no TLS folder', () => {
-  it('makes the folder, writes state.json and releases the lock', async () => {
+describe('F1: a first start with an operator certificate and no TLS folder', () => {
+  it('makes the folder and writes state.json', async () => {
     const tls = join(dir, 'tls');
     const run = operator(tls);
-    expect(await main(['init', '--mode', 'auto', '--first-install'], run)).toBe(0);
+    expect(await firstStart(run)).toBe(0);
     expect(readState(run.layout)).toBe('https');
-    expect(existsSync(join(tls, '.pipulse-tls.lock'))).toBe(false);
+  });
+
+  it('makes the folder for the record under PIPULSE_TLS=off too, and says no CA was made', async () => {
+    const tls = join(dir, 'tls');
+    const run = operator(tls);
+    run.env['PIPULSE_TLS'] = 'off';
+    expect(await firstStart(run)).toBe(0);
+    expect(readState(run.layout)).toBe('legacy-http');
+    expect(run.lines).toContain('PIPULSE_TLS=off: plain HTTP; no CA made');
   });
 });
 
@@ -220,58 +228,14 @@ describe('F10: a failure after the new CA is in place', () => {
   });
 });
 
-describe('initChoosesMode', () => {
-  it('is exactly true for a valid --mode and exactly false for everything else', () => {
-    expect(initChoosesMode(['--mode', 'auto'])).toBe(true);
-    expect(initChoosesMode(['--mode=auto'])).toBe(true);
-    expect(initChoosesMode(['--mode=bogus'])).toBe(true);
-    expect(initChoosesMode([])).toBe(false);
-    expect(initChoosesMode(['--yes', '--quiet'])).toBe(false);
-    // what init refuses is no mode request, and it never throws from here
-    expect(initChoosesMode(['--mode'])).toBe(false);
-    expect(initChoosesMode(['--nope', '--mode=auto'])).toBe(false);
-    expect(initChoosesMode(['stray', '--mode=auto'])).toBe(false);
-  });
-});
-
-describe('lockFor with init --mode', () => {
-  it('locks over an operator certificate (it writes state.json)', () => {
-    expect(lockFor('init', operator(join(dir, 'tls')), ['--mode', 'auto'])).toEqual({
-      create: true
-    });
-    expect(lockFor('init', operator(join(dir, 'tls')), [])).toBeUndefined();
-  });
-
-  it('locks in the default folder', () => {
-    expect(lockFor('init', ctx, ['--mode', 'auto'])).toEqual({ create: true });
-  });
-
-  it('recognises --mode however it is spelled, over an operator certificate', () => {
+describe('lockFor with an operator certificate', () => {
+  it('locks for enable and disable, which write state.json, and for nothing that issues', () => {
     const op = operator(join(dir, 'tls'));
-    const locked = { create: true };
-    expect(lockFor('init', op, ['--mode=auto'])).toEqual(locked);
-    expect(lockFor('init', op, ['--yes', '--mode=auto', '--first-install'])).toEqual(locked);
-    expect(lockFor('init', op, ['--subnet=10.0.0.0/24', '--mode', 'auto'])).toEqual(locked);
-  });
-
-  it('does not take other arguments for --mode', () => {
-    const op = operator(join(dir, 'tls'));
-    // arguments init itself refuses write nothing; "--mode" as a value or after `--` is no option
-    expect(lockFor('init', op, ['--subnet', '--mode'])).toBeUndefined();
-    expect(lockFor('init', op, ['--', '--mode=auto'])).toBeUndefined();
-    expect(lockFor('init', op, ['--unknown', '--mode=auto'])).toBeUndefined();
-    expect(lockFor('init', op, ['--yes'])).toBeUndefined();
-    // a --mode without its value is a usage error before anything is written
-    expect(lockFor('init', op, ['--mode'])).toBeUndefined();
-  });
-
-  it('only init treats --mode as a request for a mode', () => {
-    const op = operator(join(dir, 'tls'));
-    for (const command of ['renew', 'new-ca', 'restore-ca']) {
-      expect(lockFor(command, op, ['--mode=auto'])).toBeUndefined();
-      expect(lockFor(command, op, ['--mode', 'auto'])).toBeUndefined();
+    for (const command of ['init', 'renew', 'new-ca', 'restore-ca']) {
+      expect(lockFor(command, op)).toBeUndefined();
     }
-    expect(lockFor('enable', op, ['--mode=auto'])).toEqual({ create: true });
+    expect(lockFor('enable', op)).toEqual({ create: true });
+    expect(lockFor('disable', op)).toEqual({ create: true });
   });
 });
 

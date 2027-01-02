@@ -1,8 +1,5 @@
-import { serverTls, sidecarTls } from '../common/commands.js';
-import { statSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { sidecarTls } from '../common/commands.js';
 import { parseArgs } from 'node:util';
-import { dbPathOf, type StateMode } from '../settings/config.js';
 import { opensslVersion } from '../ca/issue.js';
 import { issuanceClock, CLOCK_WAIT_MS } from './clock-gate.js';
 import {
@@ -37,57 +34,33 @@ import {
   printCa,
   reportOutside,
   usage,
-  UsageError,
   type Context
 } from './cli-common.js';
-
-/**
- * The mode for an install without state.json: an upgrade (a previous install, or data from
- * one) stays on HTTP until the operator enables HTTPS — unless that data was already served
- * over HTTPS (the marker the server writes), so a lost TLS folder never silently falls back
- * to HTTP.
- */
-export function decideInitialMode(input: {
-  previousInstall: boolean;
-  dbExists: boolean;
-  markerExists: boolean;
-}): StateMode {
-  return (input.previousInstall || input.dbExists) && !input.markerExists ? 'legacy-http' : 'https';
-}
 
 type InitValues = {
   subnet?: string[] | undefined;
   yes?: boolean | undefined;
+  /** The sidecar only: it prints the CA facts itself. */
   quiet?: boolean | undefined;
 };
 
 const INIT_OPTIONS = {
   subnet: { type: 'string', multiple: true },
-  yes: { type: 'boolean' },
-  mode: { type: 'string' },
-  'first-install': { type: 'boolean' },
-  quiet: { type: 'boolean' }
+  yes: { type: 'boolean' }
 } as const;
-
-/**
- * Whether these arguments ask `init` to choose the transport mode (`--mode auto` or `--mode=auto`),
- * which writes state.json. Read with the parser `init` itself uses, so no spelling gets past it;
- * arguments `init` would refuse write nothing, so they are not a mode request.
- */
-export function initChoosesMode(args: string[]): boolean {
-  try {
-    return parseArgs({ args, options: INIT_OPTIONS, strict: true }).values.mode !== undefined;
-  } catch {
-    return false;
-  }
-}
 
 export async function init(ctx: Context, args: string[]): Promise<number> {
   const { values } = usage(() => parseArgs({ args, options: INIT_OPTIONS, strict: true }));
-  if (values.mode === undefined) return material(ctx, values);
-  if (values.mode !== 'auto') throw new UsageError(`--mode must be auto, not ${values.mode}`);
-  // PIPULSE_TLS=off overrides everything: an install or upgrade makes no CA and, on a first
-  // run, records legacy-http (so removing the setting later never flips the transport by itself).
+  return material(ctx, values);
+}
+
+/**
+ * The sidecar's first start: make whatever is missing and, on a volume without state.json,
+ * record the transport: HTTPS, or plain HTTP under PIPULSE_TLS=off (so removing that setting
+ * later never flips it by itself). A failure leaves no state.json: the server refuses rather
+ * than serve something half made.
+ */
+export async function firstStart(ctx: Context): Promise<number> {
   if (tlsOff(ctx.env)) {
     ctx.out('PIPULSE_TLS=off: plain HTTP; no CA made');
     if (readState(ctx.layout) === undefined) {
@@ -96,61 +69,11 @@ export async function init(ctx: Context, args: string[]): Promise<number> {
     }
     return 0;
   }
-  // Mode already chosen (by an earlier install or by the operator): only fill in material.
-  if (readState(ctx.layout) !== undefined) return material(ctx, values);
-  const db = dbPathOf(ctx.env);
-  const exists = (path: string, whenUnsure: boolean) => {
-    try {
-      statSync(path);
-      return true;
-    } catch (error) {
-      return (error as NodeJS.ErrnoException).code === 'ENOENT' ? false : whenUnsure;
-    }
-  };
-  // Only ENOENT means "never served over HTTPS". Any other error (a permission or I/O problem)
-  // is unsure, and unsure counts as served: an install that may have served HTTPS must stay
-  // closed rather than silently fall back to plain HTTP.
-  const markerExists = exists(join(dirname(db), 'tls-installed'), true);
-  const mode = decideInitialMode({
-    previousInstall: !values['first-install'],
-    dbExists: exists(db, true),
-    markerExists
-  });
-  const hadCa = checkCa(paths(ctx.layout).caDir, priv(ctx.layout)).kind === 'ok';
-  let code: number;
-  try {
-    code = await material(ctx, values);
-  } catch (error) {
-    // e.g. openssl missing: an upgrade must still land on legacy-http.
-    ctx.err(`pipulse tls: ${(error as Error).message}`);
-    code = 1;
-  }
-  if (mode === 'https') {
-    // No state.json on failure: the server refuses rather than serve something half-made.
-    if (code !== 0) return code;
-    if (markerExists && !hadCa) {
-      ctx.err(
-        `warning: this data was served over HTTPS before but its TLS folder is gone: a new CA was made, so every device must trust the new CA (${serverTls('export-ca')})`
-      );
-    }
-    ensureTlsDirs(ctx.layout, ctx.hook); // an operator certificate leaves material() before any folder exists
-    writeState(ctx.layout, 'https', ctx.hook);
-    return 0;
-  }
-  if (code !== 0) {
-    ctx.err(
-      `warning: HTTPS is not prepared (see above); PiPulse stays on plain HTTP. Try again later with: ${sidecarTls('init')}`
-    );
-  }
-  ensureTlsDirs(ctx.layout, ctx.hook);
-  writeState(ctx.layout, 'legacy-http', ctx.hook);
-  // With an operator certificate configured the environment decides the transport, so
-  // "not switched on" would be wrong (a 6b-1 install with PIPULSE_TLS=on keeps serving HTTPS).
-  if (code === 0 && !operatorConfigured(ctx.env)) {
-    ctx.out(
-      `HTTPS is ready but not switched on (this is an upgrade): ${sidecarTls('enable --yes')}`
-    );
-  }
+  const fresh = readState(ctx.layout) === undefined;
+  const code = await material(ctx, { yes: true, quiet: true });
+  if (code !== 0 || !fresh) return code;
+  ensureTlsDirs(ctx.layout, ctx.hook); // an operator certificate leaves material() before any folder exists
+  writeState(ctx.layout, 'https', ctx.hook);
   return 0;
 }
 

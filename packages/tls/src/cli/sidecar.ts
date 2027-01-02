@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { operatorConfigured, printCa, tlsOff, usage, type Context } from './cli-common.js';
-import { init } from './cmd-init.js';
+import { firstStart } from './cmd-init.js';
 import { renew } from './cmd-renew.js';
 import { ensureDir } from '../common/files.js';
 import { MODES, paths, priv, pub, readState } from '../ca/layout.js';
@@ -62,16 +62,9 @@ export async function sidecarStart(ctx: Context, readyFile = READY_FILE): Promis
   // no CA, legacy-http on a fresh volume, so dropping the setting later never flips the transport.
   const off = tlsOff(ctx.env);
   // The same lock as the CLI: `docker compose run pipulse-tls pipulse tls new-ca` may run meanwhile.
-  // `--mode auto --first-install` decides the mode: HTTPS for fresh data,
-  // plain HTTP beside an existing database (recorded even when the material can't be made, so
-  // an upgrade still starts), all inside this lock.
   let code: number;
   try {
-    code = await withLock(
-      ctx.layout,
-      () => init(ctx, ['--mode', 'auto', '--first-install', '--yes', '--quiet']),
-      lockOptions(ctx, true)
-    );
+    code = await withLock(ctx.layout, () => firstStart(ctx), lockOptions(ctx, true));
   } catch (error) {
     ctx.err(`the HTTPS material was not prepared: ${(error as Error).message}`);
     code = 1;

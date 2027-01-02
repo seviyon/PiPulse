@@ -33,8 +33,8 @@ reviews:
         Every request is authorised by the single onRequest hook in
         auth-routes.ts, decided on the matched route, never the raw URL.
         Flag any auth check inside a route handler, and any write route that
-        would skip the session + same-host Origin check. /health and
-        /api/health are distinct and /api/health returns enums only.
+        would skip the session + same-host Origin check. /api/health
+        is public and returns enums only.
         PIPULSE_TRUST_PROXY must not be introduced.
 
     - path: 'packages/storage/src/migrations.ts'

@@ -76,7 +76,6 @@ describe('enforcement', () => {
     ['signed in', true, 'GET', '/api/metrics/latest', 200],
     // Past the hook: no settings routes are registered in this test server.
     ['signed in', false, 'PUT', '/api/settings', 404],
-    ['signed out', true, 'GET', '/health', 200],
     // Percent-encoded paths reach the same routes; the hook must see them too.
     ['signed out', true, 'GET', '/%61pi/metrics/latest', 401],
     ['signed out', true, 'GET', '/%61%70%69/config', 401],

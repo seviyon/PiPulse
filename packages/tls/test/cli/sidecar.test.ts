@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { main } from '../../src/cli.js';
-import { paths, readMeta, readState, writeRenewStatus } from '../../src/ca/layout.js';
+import { paths, readMeta, readState, writeRenewStatus, writeState } from '../../src/ca/layout.js';
 import { sidecar, sidecarHealth, sidecarInit, sidecarStart } from '../../src/cli/sidecar.js';
 import { withLock } from '../../src/ca/lock.js';
 import { testContext, type TestContext } from '../cli-context.js';
@@ -72,17 +72,9 @@ describe('sidecarStart', () => {
     expect(facts(second)).toEqual(facts(first));
   });
 
-  it('existing data without the marker is an upgrade (legacy-http); with it, https', async () => {
-    writeFileSync(join(dir, 'data', 'pipulse.sqlite'), '');
+  it('a volume with no state.json gets HTTPS, whatever the data volume holds', async () => {
     const ctx = docker();
     await sidecarStart(ctx, ready);
-    expect(readState(ctx.layout)).toBe('legacy-http');
-    expect(ctx.lines.join('\n')).toContain(
-      'docker compose run --rm pipulse-tls pipulse tls enable --yes'
-    );
-    rmSync(join(dir, 'tls', 'state.json'));
-    writeFileSync(join(dir, 'data', 'tls-installed'), '');
-    await sidecarStart(docker(), ready);
     expect(readState(ctx.layout)).toBe('https');
   });
 
@@ -129,25 +121,6 @@ describe('sidecarStart', () => {
     rmSync(paths(first.layout).bundle);
     expect(await sidecarStart(docker(), ready)).toBe(1);
     expect(existsSync(ready)).toBe(false);
-  });
-
-  it('an unreadable marker counts as served over HTTPS, never as a reason to fall back to HTTP', async () => {
-    // A path below a regular file fails with ENOTDIR, not ENOENT: the marker can't be told apart
-    // from "present", and so can't the database.
-    writeFileSync(join(dir, 'notadir'), '');
-    const ctx = docker();
-    ctx.env['PIPULSE_DB_PATH'] = join(dir, 'notadir', 'pipulse.sqlite');
-    expect(await sidecarStart(ctx, ready)).toBe(0);
-    expect(readState(ctx.layout)).toBe('https');
-  });
-
-  it('existing data stays on HTTP and the server starts even when the CA can’t be made', async () => {
-    writeFileSync(join(dir, 'data', 'pipulse.sqlite'), '');
-    const ctx = docker({ clock: () => ({ state: 'unsynced', synced: false }) });
-    expect(await sidecarStart(ctx, ready)).toBe(0);
-    expect(readState(ctx.layout)).toBe('legacy-http');
-    expect(existsSync(ready)).toBe(true);
-    expect(sidecarHealth(ctx, ready)).toBe(0);
   });
 
   it('new-ca works across the two volumes', async () => {
@@ -197,10 +170,9 @@ describe('sidecarHealth', () => {
   });
 
   it('plain HTTP needs no certificate: healthy even with the leaf gone', async () => {
-    writeFileSync(join(dir, 'data', 'pipulse.sqlite'), '');
     const ctx = docker();
     await sidecarStart(ctx, ready);
-    expect(readState(ctx.layout)).toBe('legacy-http');
+    writeState(ctx.layout, 'legacy-http');
     rmSync(paths(ctx.layout).bundle);
     expect(sidecarHealth(ctx, ready)).toBe(0);
   });

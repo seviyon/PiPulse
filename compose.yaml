@@ -46,7 +46,6 @@ services:
     volumes:
       - tls-ca:/tls-ca # the CA key: this service only
       - tls:/tls # certificate, state, metadata
-      - pipulse-data:/data:ro # only to tell an upgrade (existing data) from a fresh install
       - /etc/hostname:/host/etc/hostname:ro # the host's name, not the engine VM's
       - *timesync
     depends_on:
