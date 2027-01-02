@@ -99,6 +99,8 @@ reviews:
 
   tools:
     eslint:
+      enabled: false # the project lints with oxlint
+    oxc:
       enabled: true
     shellcheck:
       enabled: true
@@ -109,7 +111,7 @@ reviews:
     gitleaks:
       enabled: true
     biome:
-      enabled: false # project uses ESLint + Prettier; Biome would contradict it
+      enabled: false # project uses oxlint + Prettier; Biome would contradict it
 
   pre_merge_checks:
     docstrings:

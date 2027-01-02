@@ -18,7 +18,7 @@ Open:
 - With an operator certificate on a `legacy-http` install, the suggested sidecar `enable --yes` fails because the sidecar doesn't mount `./config` (`PIPULSE_TLS=on` works).
 - The documented `chown` recovery fails when the whole `ca/` folder belongs to another user (it needs `--cap-add DAC_READ_SEARCH`).
 - Never reproduced: an acknowledged critical alert moved to Recent when the server was restarted under load. Capture `/api/alerts?state=all` if it happens again.
-- Held updates: TypeScript 7 (`typescript-eslint` supports it only with TypeScript 6 installed beside it; typescript-eslint#13496).
+- `oxlint-tsgolint` follows TypeScript's version (`7.1.x` for `7.1`): move the two together.
 - CPU load (`systeminformation` 6) counts iowait as idle, as `top` does, so a stalling disk shows in `load_1`, not in `cpu_load`.
 
 ## Layout and build
@@ -28,7 +28,7 @@ Open:
 - Keep core logic decoupled from Fastify, Preact and `node:sqlite` behind small interfaces (see "Future-proofing" in `docs/PLAN.md`).
 - The default port is **8889**.
 - The dev machine has `ignore-scripts=true`, which also skips `pre*`/`post*` hooks, so `npm test` runs `npm run build` itself. Don't use pre/post hooks for anything that must run.
-- `npm run lint` has a small type-aware guard on `packages/*/src` only (floating and misused promises, `only-throw-error`). A promise you mean to drop gets `void`. After adding any JavaScript file, run the repo-wide lint.
+- `npm run lint` is `oxlint` (`.oxlintrc.json`; only the rules listed there run). It has a small type-aware guard on `packages/*/src` only (floating and misused promises, `only-throw-error`). A promise you mean to drop gets `void`. After adding any JavaScript file, run the repo-wide lint. The guard sees another package's types only after `npm run build`.
 - `fast-check` is asynchronous: always `await fc.assert` (lint rejects a bare one).
 - Vitest 5 ignores `vitest.workspace.ts`; the root `vitest.config.ts` uses `test.projects`. Storage tests pin `TZ=Europe/Madrid` for real DST days.
 
