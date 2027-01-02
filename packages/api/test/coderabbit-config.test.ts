@@ -105,7 +105,7 @@ describe('CodeRabbit review policy', () => {
     expect(scalar('reviews', 'pre_merge_checks', 'docstrings', 'mode')).toBe('off');
   });
 
-  it.each(['eslint', 'shellcheck', 'hadolint', 'actionlint', 'gitleaks'])(
+  it.each(['oxc', 'shellcheck', 'hadolint', 'actionlint', 'gitleaks'])(
     'enables the %s check',
     (tool) => {
       expect(field('reviews', 'tools', tool, 'enabled')).toMatchObject({
@@ -115,12 +115,15 @@ describe('CodeRabbit review policy', () => {
     }
   );
 
-  it('disables Biome to avoid conflicting with ESLint and Prettier', () => {
-    expect(field('reviews', 'tools', 'biome', 'enabled')).toMatchObject({
-      type: 'plain',
-      value: 'false'
-    });
-  });
+  it.each(['biome', 'eslint'])(
+    'disables %s to avoid conflicting with Oxlint and Prettier',
+    (tool) => {
+      expect(field('reviews', 'tools', tool, 'enabled')).toMatchObject({
+        type: 'plain',
+        value: 'false'
+      });
+    }
+  );
 
   it('loads the maintained project guidelines', () => {
     expect(field('knowledge_base', 'code_guidelines', 'enabled')).toMatchObject({
