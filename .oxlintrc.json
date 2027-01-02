@@ -177,18 +177,6 @@
           "error",
           {
             "selector": "ExpressionStatement > CallExpression[callee.object.name='fc'][callee.property.name='assert']",
-            "message": "await fc.assert"
-          }
-        ]
-      }
-    },
-    {
-      "files": ["packages/*/test/**/*.{ts,tsx}"],
-      "rules": {
-        "eslint-js/no-restricted-syntax": [
-          "error",
-          {
-            "selector": "ExpressionStatement > CallExpression[callee.object.name='fc'][callee.property.name='assert']",
             "message": "await fc.assert: without it the property is never checked"
           }
         ]

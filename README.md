@@ -59,7 +59,7 @@ The original RPi-Monitor is a great idea that hasn't had a real release since 20
 | Lint/format | Oxlint (type-aware, `tsgolint`) + Prettier |
 | Deployment | Docker image (`linux/arm64`, `linux/amd64`, on Debian 13, scanned for known vulnerabilities monthly and after each release) and a compose file |
 
-Exact versions are in `package.json` and `package-lock.json`; Renovate keeps them current. TypeScript stays on 6.x until `typescript-eslint` supports TypeScript 7.
+Exact versions are in `package.json` and `package-lock.json`; Renovate keeps them current.
 
 ## Install
 
