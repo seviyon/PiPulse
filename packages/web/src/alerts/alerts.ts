@@ -58,8 +58,6 @@ export function describeRule(rule: Rule, plugins: PluginInfo[]): string {
   const lasting = rule.forMs > 0 ? ` for ${formatDuration(rule.forMs)}` : '';
   if (rule.atLeast !== undefined) return `${name} ≥ ${withUnit(rule.atLeast)}${lasting}`;
   if (rule.atMost !== undefined) return `${name} ≤ ${withUnit(rule.atMost)}${lasting}`;
-  if (rule.bitsSet !== undefined)
-    return `${name}: flags 0x${rule.bitsSet.toString(16)} set${lasting}`;
   const silence =
     rule.noReadingFor === 'auto'
       ? '5 polls (at least 2 min)'

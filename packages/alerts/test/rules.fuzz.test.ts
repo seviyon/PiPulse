@@ -55,7 +55,6 @@ const duration = (allowZero: boolean) =>
     )
     .map(([n, u]) => `${n}${u}`);
 const threshold = fc.double({ noNaN: true, noDefaultInfinity: true, min: -1e9, max: 1e9 });
-const mask = fc.integer({ min: 1, max: 0xffffffff });
 
 const thresholdEntry = fc
   .record(
@@ -72,10 +71,6 @@ const thresholdEntry = fc
     { requiredKeys: ['id', 'metric', 'kind', 'value', 'severity', 'message'] }
   )
   .map(({ kind, value, ...rest }) => ({ ...rest, [kind]: value }));
-const bitsEntry = fc.record(
-  { id, metric, bitsSet: mask, for: duration(true), severity, message },
-  { requiredKeys: ['id', 'metric', 'bitsSet', 'severity', 'message'] }
-);
 const silenceEntry = fc.record({
   id,
   metric: fc.oneof(metric, fc.constant('*')),
@@ -87,7 +82,7 @@ const certEntry = fc.oneof(
   fc.record({ id, certExpiresWithin: duration(false), severity, message }),
   fc.record({ id, certExpired: fc.constant(true), severity, message })
 );
-const validEntry = fc.oneof(thresholdEntry, bitsEntry, silenceEntry, certEntry);
+const validEntry = fc.oneof(thresholdEntry, silenceEntry, certEntry);
 
 /** A valid entry with one thing changed to anything. */
 const damaged = fc
@@ -120,7 +115,6 @@ const checkAccepted = (entry: Entry): void => {
   const conditions = [
     rule.atLeast,
     rule.atMost,
-    rule.bitsSet,
     rule.noReadingFor,
     rule.certExpiresWithin,
     rule.certExpired
@@ -128,11 +122,6 @@ const checkAccepted = (entry: Entry): void => {
   expect(conditions).toHaveLength(1);
   if (rule.atLeast !== undefined) expect(Number.isFinite(rule.atLeast)).toBe(true);
   if (rule.atMost !== undefined) expect(Number.isFinite(rule.atMost)).toBe(true);
-  if (rule.bitsSet !== undefined) {
-    expect(Number.isInteger(rule.bitsSet)).toBe(true);
-    expect(rule.bitsSet).toBeGreaterThanOrEqual(1);
-    expect(rule.bitsSet).toBeLessThanOrEqual(0xffffffff);
-  }
   if (rule.noReadingFor !== undefined && rule.noReadingFor !== 'auto') {
     expect(Number.isFinite(rule.noReadingFor) && rule.noReadingFor > 0).toBe(true);
   }
@@ -205,7 +194,7 @@ describe('parseRuleEntry, on any input', () => {
     const unknown = id.filter(
       (name) =>
         !['id', 'metric', 'for', 'severity', 'message', 'disabled', 'atleast'].includes(name) &&
-        !/^(atLeast|atMost|bitsSet|noReadingFor|clearAfter)$/.test(name)
+        !/^(atLeast|atMost|noReadingFor|clearAfter)$/.test(name)
     );
     await fc.assert(
       fc.property(validEntry, unknown, fc.jsonValue(), (entry, name, value) => {
@@ -229,19 +218,6 @@ describe('parseRuleEntry, on the edges of the rules', () => {
     ...extra
   });
 
-  it('accepts a 32-bit mask and refuses 33 bits or more', async () => {
-    const { atLeast: _unused, ...bare } = rule({});
-    expect(attempt({ ...bare, bitsSet: 0xffffffff })).not.toBeInstanceOf(Error);
-    expect(attempt({ ...bare, bitsSet: 0x100000000 })).toBeInstanceOf(AlertRulesError);
-    await fc.assert(
-      fc.property(fc.integer({ min: 0x100000000, max: Number.MAX_SAFE_INTEGER }), (mask) => {
-        const result = attempt({ ...bare, bitsSet: mask });
-        expect((result as AlertRulesError).field).toBe('bitsSet');
-      }),
-      fuzz(200)
-    );
-  });
-
   it('refuses "forever" for every duration field, and "*" for a threshold', () => {
     for (const field of ['for', 'clearAfter']) {
       expect((attempt(rule({ [field]: 'forever' })) as AlertRulesError).field).toBe(field);
@@ -251,7 +227,7 @@ describe('parseRuleEntry, on the edges of the rules', () => {
     expect(
       attempt({ id: 'a', severity: 'warning', message: 'm', certExpiresWithin: 'forever' })
     ).toBeInstanceOf(AlertRulesError);
-    for (const kind of ['atLeast', 'atMost', 'bitsSet']) {
+    for (const kind of ['atLeast', 'atMost']) {
       const { atLeast: _unused, ...bare } = rule({ metric: '*' });
       expect((attempt({ ...bare, [kind]: 1 }) as AlertRulesError).field).toBe('metric');
     }

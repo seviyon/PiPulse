@@ -33,7 +33,6 @@ const COLUMNS = `id, rule_id AS ruleId, metric, severity, message, value,
 /** Parameters: mask, metric, from, to. Exported so a test can check its query plan. */
 export const WINDOW_SQL = `SELECT COUNT(*) AS count, MIN(ts) AS oldest, MAX(ts) AS newest,
     MIN(value) AS min, MAX(value) AS max,
-    COALESCE(SUM((CAST(value AS INTEGER) & ?) != 0), 0) AS withBits,
     MAX(gap) AS maxGap
   FROM (SELECT ts, value, ts - LAG(ts) OVER (ORDER BY ts) AS gap
     FROM metrics WHERE metric = ? AND ts BETWEEN ? AND ?)`;
@@ -43,10 +42,9 @@ export function summarizeWindow(
   db: PiPulseDb,
   metric: string,
   from: number,
-  to: number,
-  mask = 0
+  to: number
 ): WindowSummary {
-  return db.prepare(WINDOW_SQL).get(mask, metric, from, to) as unknown as WindowSummary;
+  return db.prepare(WINDOW_SQL).get(metric, from, to) as unknown as WindowSummary;
 }
 
 /**

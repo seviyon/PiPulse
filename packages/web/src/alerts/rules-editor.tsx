@@ -274,9 +274,7 @@ export function RulesSection({
             ? 'For (e.g. 5min, or auto)'
             : editing.draft.condition === 'certExpiresWithin'
               ? 'Within (e.g. 14d)'
-              : editing.draft.condition === 'bitsSet'
-                ? 'Flags (e.g. 0xf)'
-                : 'Value',
+              : 'Value',
           <input
             id="rule-value"
             value={editing.draft.value}

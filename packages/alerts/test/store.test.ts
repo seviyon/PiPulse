@@ -60,7 +60,7 @@ describe('latestRollup', () => {
 });
 
 describe('summarizeWindow', () => {
-  it('summarises one metric in the window, counting readings with the bits', () => {
+  it('summarises one metric in the window', () => {
     for (const [ts, value] of [
       [1000, 0],
       [2000, 5],
@@ -70,13 +70,12 @@ describe('summarizeWindow', () => {
       insertSample(db, { ts, metric: 'throttled', value });
     }
     insertSample(db, { ts: 2000, metric: 'cpu_load', value: 50 });
-    expect({ ...summarizeWindow(db, 'throttled', 1000, 3000, 0xf) }).toEqual({
+    expect({ ...summarizeWindow(db, 'throttled', 1000, 3000) }).toEqual({
       count: 3,
       oldest: 1000,
       newest: 3000,
       min: 0,
       max: 0x50000,
-      withBits: 1,
       maxGap: 1000
     });
     expect(summarizeWindow(db, 'throttled', 1000, 9000).maxGap).toBe(6000);
@@ -87,13 +86,12 @@ describe('summarizeWindow', () => {
       newest: null,
       min: null,
       max: null,
-      withBits: 0,
       maxGap: null
     });
   });
 
   it('seeks the primary key rather than scanning readings', () => {
-    const plan = db.prepare(`EXPLAIN QUERY PLAN ${WINDOW_SQL}`).all(0, 'x', 0, 1) as {
+    const plan = db.prepare(`EXPLAIN QUERY PLAN ${WINDOW_SQL}`).all('x', 0, 1) as {
       detail: string;
     }[];
     expect(plan.map((row) => row.detail).join('\n')).toMatch(

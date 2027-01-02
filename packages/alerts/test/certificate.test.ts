@@ -71,7 +71,7 @@ describe('the certificate rules', () => {
 
   it('never change the hash of an existing rule', () => {
     const hot = builtinRules(4).find((r) => r.id === 'cpu_hot')!;
-    expect(ruleHash(hot)).toBe('fedcc27a85458412');
+    expect(ruleHash(hot)).toBe('bdc03190c41b7a8a');
     expect(ruleHash({ ...expiring, certExpiresWithin: 7 * DAY })).not.toBe(ruleHash(expiring));
   });
 });

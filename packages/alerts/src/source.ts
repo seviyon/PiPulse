@@ -104,7 +104,6 @@ export function createRuleSource(
     metrics: options.metrics,
     rawRetentionMs: Infinity,
     certificate: options.certificate ?? false,
-    ...(options.onProblem ? { onWarning: options.onProblem } : {}),
     ...(options.file ? { file: options.file } : {})
   });
   const below = new Map(base.map((rule) => [rule.id, rule]));

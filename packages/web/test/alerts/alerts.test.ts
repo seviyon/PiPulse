@@ -95,9 +95,6 @@ describe('describeRule', () => {
         plugins
       )
     ).toBe('CPU temperature ≥ 70 °C for 10 min');
-    expect(
-      describeRule({ ...base, id: 'b', metric: 'throttled', bitsSet: 0xf, forMs: 60_000 }, plugins)
-    ).toBe('Throttling: flags 0xf set for 1 min');
     expect(describeRule({ ...base, id: 'c', metric: '*', noReadingFor: 'auto' }, plugins)).toBe(
       'Any metric: no reading for 5 polls (at least 2 min)'
     );

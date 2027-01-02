@@ -65,16 +65,6 @@ describe('draftOf / bodyOf', () => {
     expect(bodyOf(draft)).toEqual({ ok: true, body: written });
   });
 
-  it('shows a bit mask in hex and reads hex or decimal back', () => {
-    const draft = draftOf({ ...written, atLeast: undefined, bitsSet: 15 });
-    expect(draft).toMatchObject({ condition: 'bitsSet', value: '0xf' });
-    expect(bodyOf({ ...draft, value: '0x50000' })).toMatchObject({
-      ok: true,
-      body: { bitsSet: 0x50000 }
-    });
-    expect(bodyOf({ ...draft, value: '16' })).toMatchObject({ ok: true, body: { bitsSet: 16 } });
-  });
-
   it('sends no for or clearAfter with a silence rule, and leaves empty ones out', () => {
     const silence = {
       ...emptyDraft('*'),
@@ -102,26 +92,10 @@ describe('draftOf / bodyOf', () => {
       ok: false,
       errors: { value: 'Enter a number.' }
     });
-    expect(bodyOf({ ...emptyDraft('cpu_load'), condition: 'bitsSet', value: '0xZZ' })).toEqual({
+    // an empty box is not zero
+    expect(bodyOf(emptyDraft('cpu_load'))).toEqual({
       ok: false,
-      errors: { value: 'Enter a mask like 0xf.' }
-    });
-    // bitsSet must be positive integers
-    expect(bodyOf({ ...emptyDraft('cpu_load'), condition: 'bitsSet', value: '2.5' })).toEqual({
-      ok: false,
-      errors: { value: 'Enter a mask like 0xf.' }
-    });
-    expect(bodyOf({ ...emptyDraft('cpu_load'), condition: 'bitsSet', value: '-5' })).toEqual({
-      ok: false,
-      errors: { value: 'Enter a mask like 0xf.' }
-    });
-    expect(bodyOf({ ...emptyDraft('cpu_load'), condition: 'bitsSet', value: '0' })).toEqual({
-      ok: false,
-      errors: { value: 'Enter a mask like 0xf.' }
-    });
-    expect(bodyOf({ ...emptyDraft('cpu_load'), condition: 'bitsSet', value: '0x0' })).toEqual({
-      ok: false,
-      errors: { value: 'Enter a mask like 0xf.' }
+      errors: { value: 'Enter a number.' }
     });
     // atLeast still accepts negative numbers and decimals
     expect(
@@ -135,7 +109,7 @@ describe('draftOf / bodyOf', () => {
 
 describe('formErrors', () => {
   it('puts each server error under its form field', () => {
-    expect(formErrors({ atLeast: 'a', bitsSet: 'b' }).value).toBe('b');
+    expect(formErrors({ atLeast: 'a', atMost: 'b' }).value).toBe('b');
     expect(formErrors({ for: 'f', condition: 'c', rule: 'r' })).toEqual({
       for: 'f',
       condition: 'c',

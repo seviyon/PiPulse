@@ -31,13 +31,6 @@ const rules: Rule[] = [
     message: 'Disk filling up'
   }),
   rule({
-    id: 'bit_set',
-    metric: 'bits',
-    bitsSet: 0x4,
-    severity: 'critical',
-    message: 'Bit set'
-  }),
-  rule({
     id: 'not_collecting',
     metric: '*',
     noReadingFor: 'auto',
@@ -53,8 +46,6 @@ describe('statusFor', () => {
     ['cpu_temperature', 81, 'critical'],
     ['disk_used', 69.9, 'ok'],
     ['disk_used', 70, 'warning'],
-    ['bits', 0x3, 'ok'],
-    ['bits', 0x5, 'critical'],
     ['network_rx', 1e9, 'ok']
   ])('%s at %s is %s', (metric, value, level) => {
     expect(statusFor(rules, metric, value).level).toBe(level);

@@ -1,7 +1,6 @@
 import type { RuleEntry, Severity } from '../core/types.js';
 
-export type Condition =
-  'atLeast' | 'atMost' | 'bitsSet' | 'noReadingFor' | 'certExpiresWithin' | 'certExpired';
+export type Condition = 'atLeast' | 'atMost' | 'noReadingFor' | 'certExpiresWithin' | 'certExpired';
 
 /** The rule form's fields, all as typed. */
 export interface RuleDraft {
@@ -21,7 +20,6 @@ export type FormErrors = Partial<Record<FormField, string>>;
 export const CONDITIONS: { id: Condition; label: string }[] = [
   { id: 'atLeast', label: 'At least' },
   { id: 'atMost', label: 'At most' },
-  { id: 'bitsSet', label: 'Any of these flags set' },
   { id: 'noReadingFor', label: 'No reading for' },
   { id: 'certExpiresWithin', label: 'Certificate expires within' },
   { id: 'certExpired', label: 'Certificate expired' }
@@ -42,7 +40,7 @@ export function emptyDraft(metric: string): RuleDraft {
 
 const text = (value: unknown) => (typeof value === 'string' ? value : '');
 
-/** A rule in the rules-file format as form fields; a mask shows in hex. */
+/** A rule in the rules-file format as form fields. */
 export function draftOf(written: Record<string, unknown>): RuleDraft {
   const condition = CONDITIONS.find(({ id }) => written[id] !== undefined)?.id ?? 'atLeast';
   const raw = condition === 'certExpired' ? undefined : written[condition];
@@ -50,12 +48,7 @@ export function draftOf(written: Record<string, unknown>): RuleDraft {
     id: text(written['id']),
     metric: text(written['metric']),
     condition,
-    value:
-      condition === 'bitsSet' && typeof raw === 'number'
-        ? `0x${raw.toString(16)}`
-        : raw === undefined
-          ? ''
-          : String(raw),
+    value: raw === undefined ? '' : String(raw),
     for: text(written['for']),
     clearAfter: text(written['clearAfter']),
     severity: written['severity'] === 'critical' ? 'critical' : 'warning',
@@ -83,28 +76,8 @@ export function bodyOf(
   if (draft.condition === 'noReadingFor') {
     body['noReadingFor'] = value;
   } else {
-    const number =
-      draft.condition === 'bitsSet' && /^0x/i.test(value)
-        ? /^0x[0-9a-f]+$/i.test(value)
-          ? parseInt(value.slice(2), 16)
-          : NaN
-        : value === ''
-          ? NaN
-          : Number(value);
-    if (!Number.isFinite(number)) {
-      return {
-        ok: false,
-        errors: {
-          value: draft.condition === 'bitsSet' ? 'Enter a mask like 0xf.' : 'Enter a number.'
-        }
-      };
-    }
-    if (draft.condition === 'bitsSet' && (!Number.isInteger(number) || number <= 0)) {
-      return {
-        ok: false,
-        errors: { value: 'Enter a mask like 0xf.' }
-      };
-    }
+    const number = value === '' ? NaN : Number(value);
+    if (!Number.isFinite(number)) return { ok: false, errors: { value: 'Enter a number.' } };
     body[draft.condition] = number;
     if (draft.for.trim()) body['for'] = draft.for.trim();
     if (draft.clearAfter.trim()) body['clearAfter'] = draft.clearAfter.trim();
@@ -131,7 +104,6 @@ export function formErrors(server: Record<string, string>): FormErrors {
     const at: FormField = [
       'atLeast',
       'atMost',
-      'bitsSet',
       'noReadingFor',
       'certExpiresWithin',
       'certExpired'

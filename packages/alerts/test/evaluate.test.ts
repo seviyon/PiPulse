@@ -21,23 +21,6 @@ const hot: Rule = {
   message: 'CPU running hot',
   source: 'built-in'
 };
-const bits: Rule = {
-  id: 'throttled_now',
-  metric: 'throttled',
-  bitsSet: 0xf,
-  forMs: MIN,
-  clearAfterMs: MIN,
-  severity: 'critical',
-  message: 'Throttling now',
-  source: 'built-in'
-};
-const since: Rule = {
-  ...bits,
-  id: 'throttled_before',
-  bitsSet: 0xf0000,
-  forMs: 0,
-  clearAfterMs: 0
-};
 const silent: Rule = {
   id: 'not_collecting',
   metric: '*',
@@ -50,8 +33,8 @@ const silent: Rule = {
 };
 
 /** Readings every poll across [NOW - span, NOW] with the given min/max. */
-function covering(span: number, min: number, max: number, withBits = 0): WindowSummary {
-  return { count: span / I + 1, oldest: NOW - span, newest: NOW, min, max, withBits, maxGap: I };
+function covering(span: number, min: number, max: number): WindowSummary {
+  return { count: span / I + 1, oldest: NOW - span, newest: NOW, min, max, maxGap: I };
 }
 
 const input = (over: Partial<CheckInput>): CheckInput => ({
@@ -109,7 +92,7 @@ describe('threshold rules', () => {
   });
 
   it('decide nothing until readings cover the whole window (just started)', () => {
-    const young = { count: 3, oldest: NOW - 20_000, newest: NOW, min: 90, max: 90, withBits: 0 };
+    const young = { count: 3, oldest: NOW - 20_000, newest: NOW, min: 90, max: 90 };
     expect(evaluate(hot, input({ window: young }))).toEqual({ action: 'none' });
   });
 
@@ -119,8 +102,7 @@ describe('threshold rules', () => {
       oldest: NOW - 2 * MIN,
       newest: NOW - 60_000,
       min: 90,
-      max: 90,
-      withBits: 0
+      max: 90
     };
     expect(evaluate(hot, input({ window: stale }))).toEqual({ action: 'none' });
   });
@@ -170,33 +152,6 @@ describe('threshold rules', () => {
     });
     expect(evaluate(low, input({ open: true, window: covering(2 * MIN, 6, 9) }))).toEqual({
       action: 'clear'
-    });
-  });
-});
-
-describe('bit rules', () => {
-  it('raise when every reading has one of the bits, clear when none has', () => {
-    expect(evaluate(bits, input({ window: covering(MIN, 0, 5, 7) }))).toMatchObject({
-      action: 'raise'
-    });
-    expect(evaluate(bits, input({ window: covering(MIN, 0, 5, 6) }))).toEqual({ action: 'none' });
-    expect(evaluate(bits, input({ open: true, window: covering(MIN, 0, 0, 0) }))).toEqual({
-      action: 'clear'
-    });
-  });
-
-  it('with a zero window, let the newest current reading decide: since-boot bits clear only after a reboot', () => {
-    expect(evaluate(since, input({ latest: { ts: NOW, value: 0x50000 } }))).toMatchObject({
-      action: 'raise'
-    });
-    expect(evaluate(since, input({ open: true, latest: { ts: NOW, value: 0x50000 } }))).toEqual({
-      action: 'none'
-    });
-    expect(evaluate(since, input({ open: true, latest: { ts: NOW, value: 0 } }))).toEqual({
-      action: 'clear'
-    });
-    expect(evaluate(since, input({ latest: { ts: NOW - MIN, value: 0x50000 } }))).toEqual({
-      action: 'none'
     });
   });
 });
