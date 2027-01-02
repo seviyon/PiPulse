@@ -136,7 +136,7 @@ describe('VERIFY_CODES', () => {
     'CERT_CHAIN_TOO_LONG',
     'PATH_LENGTH_EXCEEDED',
     'UNABLE_TO_DECRYPT_CERT_SIGNATURE'
-  ])('treats %s as a verification failure (exit 2, no rollback)', (code) => {
+  ])('treats %s as a verification failure', (code) => {
     expect(VERIFY_CODES.has(code)).toBe(true);
   });
 });
@@ -234,13 +234,12 @@ describe('checkHealth identity', () => {
         )
       ).code
     ).toBe(0);
-    expect(
-      (
-        await checkHealth(tlsEnv(port, { PIPULSE_HOST: '0.0.0.0', PIPULSE_TLS_NAMES: 'io.lan' }), {
-          readState: noState
-        })
-      ).code
-    ).toBe(1);
+    const lacking = await checkHealth(
+      tlsEnv(port, { PIPULSE_HOST: '0.0.0.0', PIPULSE_TLS_NAMES: 'io.lan' }),
+      { readState: noState }
+    );
+    expect(lacking.code).toBe(1);
+    expect(lacking.message).toMatch(/^TLS verification failed: /);
   });
 
   it('passes a certificate with only an IP SAN on a wildcard bind', async () => {
@@ -348,7 +347,7 @@ describe('checkHealth over HTTP', () => {
 });
 
 describe('verificationFailure', () => {
-  it('treats a name-constraint violation as a verification failure (exit 2)', () => {
+  it('treats a name-constraint violation as a verification failure', () => {
     expect(
       verificationFailure({ code: 'UNSPECIFIED', message: 'permitted subtree violation' })
     ).toBe(true);

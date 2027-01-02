@@ -148,6 +148,7 @@ describe.skipIf(!built)(
         NODE_EXTRA_CA_CERTS: extra
       });
       expect(result.code).toBe(1);
+      expect(result.message).toMatch(/^TLS verification failed: /);
     });
   }
 );
@@ -231,18 +232,22 @@ describe('F6: a CA replaced on disk before the server reloads', () => {
 
   it('is a verification failure when the server already serves what leaf.pem holds', async () => {
     expect(await rotation(30_000, false)).toBe(1);
+    expect(lastMessage).toMatch(/^TLS verification failed: /);
   });
 
   it('with no status file to say what the server serves, it is a verification failure', async () => {
     expect(await rotation(30_000, 'status-file')).toBe(1);
+    expect(lastMessage).toMatch(/^TLS verification failed: /);
   });
 
   it('...nor at the default runtime folder, which holds none here either', async () => {
     expect(await rotation(30_000, 'default-dir')).toBe(1);
+    expect(lastMessage).toMatch(/^TLS verification failed: /);
   });
 
   it('is a verification failure once the leaf on disk is old: the server should have reloaded', async () => {
     expect(await rotation(30 * 60_000)).toBe(1);
+    expect(lastMessage).toMatch(/^TLS verification failed: /);
   });
 });
 

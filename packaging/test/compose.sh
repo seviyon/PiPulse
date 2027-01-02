@@ -72,5 +72,6 @@ docker volume create pipulse-test_pipulse-data >/dev/null
 docker run --rm -u 0 -v pipulse-test_pipulse-data:/data --entrypoint sh "$image" -c 'touch /data/pipulse.sqlite && chown -R 999:999 /data'
 dc up -d >/dev/null 2>&1
 for _ in $(seq 1 120); do healthy pipulse && break; sleep 1; done
+healthy pipulse && ok 'existing data: the server is healthy' || { dc logs; bad 'existing data: the server is healthy'; }
 dc exec -T pipulse-tls cat /tls/state.json | grep -q '"https"' && ok 'existing data gets HTTPS' || bad 'existing data gets HTTPS'
 exit $fail
