@@ -34,6 +34,12 @@
   "overrides": {
     "@stryker-mutator/core": {
       "minimatch": "^11.0.1"
+    },
+    "@fastify/static": {
+      "glob": "^15.0.14"
+    },
+    "vite-prerender-plugin": {
+      "node-html-parser": "^9.0.25"
     }
   },
   "engines": {
