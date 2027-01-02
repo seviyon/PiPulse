@@ -18,7 +18,8 @@ Open:
 - With an operator certificate on a `legacy-http` install, the suggested sidecar `enable --yes` fails because the sidecar doesn't mount `./config` (`PIPULSE_TLS=on` works).
 - The documented `chown` recovery fails when the whole `ca/` folder belongs to another user (it needs `--cap-add DAC_READ_SEARCH`).
 - Never reproduced: an acknowledged critical alert moved to Recent when the server was restarted under load. Capture `/api/alerts?state=all` if it happens again.
-- Held updates: `systeminformation` 6 (CPU load would include iowait) and TypeScript 7 (`typescript-eslint` doesn't load on it yet).
+- Held updates: TypeScript 7 (`typescript-eslint` supports it only with TypeScript 6 installed beside it; typescript-eslint#13496).
+- CPU load (`systeminformation` 6) counts iowait as idle, as `top` does, so a stalling disk shows in `load_1`, not in `cpu_load`.
 
 ## Layout and build
 

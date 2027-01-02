@@ -1,5 +1,5 @@
 import os from 'node:os';
-import si, { type Systeminformation } from 'systeminformation';
+import si from 'systeminformation';
 import type { CollectorPlugin } from './plugin.js';
 import { swapIoPlugin } from './swap-io.js';
 
@@ -56,7 +56,7 @@ function nonNegativeOrNull(value: number | null | undefined): number | null {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null;
 }
 
-let networkStatsInFlight: Promise<Systeminformation.NetworkStatsData[]> | undefined;
+let networkStatsInFlight: ReturnType<typeof si.networkStats> | undefined;
 
 /**
  * systeminformation keeps one module-global byte counter per interface and
@@ -65,7 +65,7 @@ let networkStatsInFlight: Promise<Systeminformation.NetworkStatsData[]> | undefi
  * measuring a ~0 ms window (NaN or 0). Overlapping callers share one read;
  * sequential ones are safe, since si serves reads <500 ms apart from cache.
  */
-function sharedNetworkStats(): Promise<Systeminformation.NetworkStatsData[]> {
+function sharedNetworkStats(): ReturnType<typeof si.networkStats> {
   networkStatsInFlight ??= si.networkStats().finally(() => {
     networkStatsInFlight = undefined;
   });
